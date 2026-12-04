@@ -53,13 +53,14 @@ export function LoginPage() {
   const { session, start } = useSession();
   const navigate = useNavigate();
   const location = useLocation();
+  const destination = location.state?.returnTo === '/bookmarks' ? '/bookmarks' : '/dashboard';
   const [formError, setFormError] = useState('');
   const { register: bind, handleSubmit, formState: { errors, isSubmitting } } = useForm<z.infer<typeof loginSchema>>({
     resolver: zodResolver(loginSchema),
     defaultValues: { email: location.state?.email ?? '', password: '' },
   });
 
-  if (session) return <Navigate to="/dashboard" replace />;
+  if (session) return <Navigate to={destination} replace />;
 
   return <AuthShell>
     <div className="section-icon"><KeyRound size={23} /></div>
@@ -70,7 +71,7 @@ export function LoginPage() {
       setFormError('');
       try {
         start(await login(values));
-        navigate('/dashboard', { replace: true });
+        navigate(destination, { replace: true });
       } catch (error) {
         setFormError(errorMessage(error));
       }

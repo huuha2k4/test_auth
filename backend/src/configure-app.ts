@@ -14,7 +14,7 @@ export async function configureApp(app: INestApplication) {
   });
   app.enableCors({
     origin: frontendOrigins(),
-    methods: ['GET', 'POST'],
+    methods: ['GET', 'POST', 'PATCH', 'DELETE'],
     allowedHeaders: ['Content-Type', 'Authorization'],
   });
   app.useGlobalPipes(new ValidationPipe({

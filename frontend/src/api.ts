@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const api = axios.create({
+export const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL?.trim() || 'http://localhost:3000/api',
   timeout: 15_000,
 });
@@ -13,7 +13,7 @@ export interface User {
   lastLoginAt: string | null;
 }
 
-type ResponseBody<T> = { success: true; data: T };
+export type ResponseBody<T> = { success: true; data: T };
 type ApiError = { error?: { message?: string; details?: string[] } };
 type Login = { email: string; password: string };
 type Registration = Login & { fullName: string; confirmPassword: string };
@@ -27,7 +27,7 @@ export function errorMessage(error: unknown) {
   return 'Đã xảy ra lỗi. Vui lòng thử lại.';
 }
 
-const authorization = (token: string) => ({ headers: { Authorization: `Bearer ${token}` } });
+export const authorization = (token: string) => ({ headers: { Authorization: `Bearer ${token}` } });
 
 export async function register(values: Registration) {
   await api.post('/auth/register', values);

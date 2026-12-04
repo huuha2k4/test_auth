@@ -1,9 +1,9 @@
 import axios from 'axios';
-import { Activity, CalendarDays, Clock3, Database, Fingerprint, LogOut, Mail, RefreshCw, Server, ShieldCheck, UserRound } from 'lucide-react';
+import { Activity, CalendarDays, Clock3, Database, Fingerprint, Mail, RefreshCw, Server, ShieldCheck, UserRound } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { checkHealth, errorMessage, profile } from './api';
 import type { Health, User } from './api';
-import { Brand, ThemeToggle } from './components';
+import { accountInitials } from './components';
 import { useSession } from './session';
 
 const dateFormat = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeStyle: 'short' });
@@ -56,19 +56,11 @@ export function Dashboard({ session }: { session: { accessToken: string; user: U
     return () => controller.abort();
   }, [attempt]);
 
-  const initials = user.fullName.split(/\s+/).filter(Boolean).map((word) => [...word][0]).slice(-2).join('').toLocaleUpperCase('vi');
   const checking = !apiHealth || !dbHealth;
 
-  return <>
-    <header className="dashboard-header">
-      <div className="dashboard-nav"><Brand /><div className="nav-actions">
-        <ThemeToggle />
-        <button type="button" className="secondary-button" onClick={end}><LogOut size={17} /><span>Đăng xuất</span></button>
-      </div></div>
-    </header>
-    <main className="dashboard">
+  return <main className="dashboard">
       <section className="dashboard-hero">
-        <div className="avatar">{initials}</div>
+        <div className="avatar">{accountInitials(user.fullName)}</div>
         <div><h1>Xin chào, {user.fullName}</h1><p>Bảng điều khiển tài khoản</p></div>
       </section>
       <div className="dashboard-grid">
@@ -99,6 +91,5 @@ export function Dashboard({ session }: { session: { accessToken: string; user: U
           </button>
         </section>
       </div>
-    </main>
-  </>;
+    </main>;
 }

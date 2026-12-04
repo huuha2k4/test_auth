@@ -9,6 +9,10 @@ export function Brand() {
   </div>;
 }
 
+export function accountInitials(fullName: string) {
+  return fullName.trim().split(/\s+/).slice(-2).map((word) => [...word][0]).join('').toLocaleUpperCase('vi');
+}
+
 export function ThemeToggle() {
   const [dark, setDark] = useState(() => {
     const stored = localStorage.getItem('hacore-theme');

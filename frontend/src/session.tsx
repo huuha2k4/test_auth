@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { logout } from './api';
 import type { User } from './api';
 
-type Session = { accessToken: string; user: User };
+export type Session = { accessToken: string; user: User };
 type SessionContext = {
   session: Session | null;
   start: (session: Session) => void;

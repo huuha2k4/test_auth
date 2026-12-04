@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./bookmarks/bookmarks.css";
 
 :root {
   color-scheme: light;
@@ -113,10 +114,7 @@ h1 { font-size: clamp(1.9rem, 4vw, 2.6rem); line-height: 1.1; font-weight: 750; 
 .aside-caption p { color: #c5c9e9; margin-top: .7rem; }
 .aside-kicker { display: flex; align-items: center; gap: .55rem; font-size: 1.1rem; font-weight: 700; }
 
-.dashboard-header { border-bottom: 1px solid var(--border); background: var(--surface); }
-.dashboard-nav, .dashboard { max-width: 72rem; margin: auto; padding-inline: clamp(1rem, 5vw, 2rem); }
-.dashboard-nav, .nav-actions { display: flex; align-items: center; gap: .6rem; }
-.dashboard-nav { min-height: 4.35rem; justify-content: space-between; }
+.dashboard { max-width: 72rem; margin: auto; padding-inline: clamp(1rem, 4vw, 2rem); }
 .dashboard { padding-block: 2rem 3rem; }
 .dashboard-hero {
   display: flex; align-items: center; gap: 1rem; padding: clamp(1.25rem, 4vw, 2.5rem); border-radius: 1rem;
@@ -164,6 +162,5 @@ h1 { font-size: clamp(1.9rem, 4vw, 2.6rem); line-height: 1.1; font-weight: 750; 
 @media (max-width: 420px) {
   .account-details > div { grid-template-columns: 1fr; gap: .25rem; }
   .account-details dd { padding-left: 1.45rem; }
-  .dashboard-nav .secondary-button { padding-inline: .55rem; }
 }
 @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }

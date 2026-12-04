@@ -64,6 +64,22 @@ Mở [frontend local](http://localhost:5173/login), [Swagger local](http://local
 
 Thành công trả `{ "success": true, "data": ... }`. Lỗi trả `{ "success": false, "error": { "message": "...", "details": ["..."] } }`, trong đó `details` chỉ có với lỗi DTO. Health DB trả thêm `data.status` và `data.responseTimeMs` khi mất kết nối. Dashboard hiển thị thời gian khứ hồi đo ở trình duyệt và thời gian truy vấn đo ở backend.
 
+### Web & API
+
+Sau khi đăng nhập, mở **Web & API** ở thanh bên hoặc vào `/bookmarks`. Mục này dùng bảng `public.bookmarks` có sẵn. Backend nhận chủ sở hữu từ Bearer JWT. Các API đều yêu cầu đăng nhập.
+
+| Method | Endpoint | Dữ liệu |
+| --- | --- | --- |
+| GET | `/api/bookmarks` | Bộ lọc tùy chọn `q`, `category`, `favorite=true\|false` |
+| POST | `/api/bookmarks` | `name`, `url`, `category`, `description`, `icon_url` tùy chọn |
+| GET | `/api/bookmarks/:id` | Chi tiết website |
+| PATCH | `/api/bookmarks/:id` | Các trường cần đổi. Gửi `null` để xóa ghi chú hoặc logo |
+| DELETE | `/api/bookmarks/:id` | Xóa website |
+| PATCH | `/api/bookmarks/:id/favorite` | `{ "isFavorite": true }` hoặc `false` |
+| PATCH | `/api/bookmarks/reorder` | `category` và mảng `ids` theo thứ tự mong muốn. Các mục ngoài mảng giữ vị trí tương đối |
+
+Sau khi tải lại `/bookmarks`, đăng nhập lại sẽ đưa bạn về Web & API. Không cần thêm biến môi trường. Backend không gọi URL website để lấy favicon. Trình duyệt gửi hostname đến dịch vụ favicon và dùng icon mặc định nếu ảnh không tải được.
+
 ### Kiểm thử
 
 ```powershell
@@ -71,12 +87,14 @@ npm --prefix frontend run build
 npm --prefix backend run build
 npm --prefix backend run test:api
 npm --prefix backend run test:neon
+npm --prefix backend run test:bookmarks
 Invoke-RestMethod http://localhost:3000/api/health
 Invoke-RestMethod http://localhost:3000/api/health/db
 ```
 
 - `test:api` chạy Nest thật trên cổng local ngẫu nhiên. Bộ kiểm thử bao gồm JWT hết hạn, xác thực DTO, CORS, Helmet, Swagger, phản hồi database không khả dụng và 15 request health đồng thời.
 - `test:neon` dùng URL từ môi trường hoặc `backend/.env`. Bộ kiểm thử tạo một tài khoản QA ngẫu nhiên, kiểm tra xung đột đăng ký đồng thời, băm bcrypt, cập nhật `last_login_at`, thông tin đăng nhập sai và 15 lần đọc hồ sơ đồng thời. Tác vụ dọn dẹp chỉ xóa chính bản ghi được tạo khi có cả UUID và email khớp, nên role kiểm thử cần thêm quyền xóa hàng đó. Khi thiếu URL, runner báo **skipped**.
+- `test:bookmarks` tạo hai tài khoản QA ngẫu nhiên để kiểm tra CRUD, thứ tự lưu trên Neon và việc chặn truy cập chéo. Khi xóa hai tài khoản QA, PostgreSQL dọn bookmark của chúng theo khóa ngoại có sẵn.
 - Trong trình duyệt, truy cập thẳng `/dashboard` khi chưa đăng nhập, đăng ký, đăng nhập, kiểm tra thẻ tài khoản và hai thẻ kết nối, bấm kiểm tra lại, rồi đăng xuất. Tải lại Dashboard sau khi đăng nhập sẽ đưa về Login vì JWT nằm trong bộ nhớ của trang. JWT đã phát hành có hiệu lực đến khi hết hạn nếu vẫn còn một bản sao bên ngoài ứng dụng.
 
 ## 4. Đưa mã nguồn lên GitHub

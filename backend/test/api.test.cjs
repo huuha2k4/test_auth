@@ -75,6 +75,7 @@ test('Swagger hiển thị các endpoint local trong development', async (t) => 
   assert.equal((await request('/docs')).status, 200);
   const spec = await request('/docs-json');
   assert.equal(spec.status, 200);
-  assert.equal(Object.keys(spec.data.paths).length, 6);
+  assert.equal(Object.keys(spec.data.paths).length, 10);
   assert.ok(spec.data.components.securitySchemes.bearer);
+  assert.ok(spec.data.paths['/api/bookmarks/reorder'].patch.security);
 });

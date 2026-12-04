@@ -12,7 +12,8 @@
     "db:pull": "prisma db pull",
     "db:generate": "prisma generate",
     "test:api": "node --test test/api.test.cjs",
-    "test:neon": "node --test test/neon.test.cjs"
+    "test:neon": "node --test test/neon.test.cjs",
+    "test:bookmarks": "node --test test/bookmarks.test.cjs"
   },
   "dependencies": {
     "@nestjs/common": "^11.1.0",
