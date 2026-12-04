@@ -1,45 +1,30 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
-import { logout } from './api';
-import type { User } from './api';
+import { Brand } from './components';
+import { readSession, restoreSession, signIn, signOut, subscribeSession } from './session-store';
 
-export type Session = { accessToken: string; user: User };
-type SessionContext = {
-  session: Session | null;
-  start: (session: Session) => void;
-  end: () => void;
-};
-
-const Context = createContext<SessionContext | null>(null);
+export type { Session } from './session-store';
 
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null);
-  const end = useCallback(() => {
-    setSession(null);
-    if (session) void logout(session.accessToken).catch(() => {});
-  }, [session]);
+  const { restoring, restoreError } = useSession();
 
   useEffect(() => {
-    if (!session) return;
-    let timeout: number;
-    const { exp } = JSON.parse(atob(session.accessToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))) as { exp: number };
-    function scheduleExpiry() {
-      const remaining = exp * 1000 - Date.now();
-      if (remaining <= 0) {
-        setSession(null);
-        return;
-      }
-      timeout = window.setTimeout(scheduleExpiry, Math.min(remaining, 2_147_483_647));
-    }
-    scheduleExpiry();
-    return () => window.clearTimeout(timeout);
-  }, [session]);
+    if (readSession().restoring) void restoreSession();
+  }, []);
 
-  return <Context.Provider value={{ session, start: setSession, end }}>{children}</Context.Provider>;
+  if (restoring || restoreError) {
+    return <main className="session-check">
+      <Brand />
+      {restoring ? <p role="status">Đang khôi phục phiên đăng nhập…</p> : <>
+        <p role="alert">{restoreError}</p>
+        <button type="button" className="secondary-button" onClick={() => void restoreSession()}>Thử lại</button>
+      </>}
+    </main>;
+  }
+  return children;
 }
 
 export function useSession() {
-  const session = useContext(Context);
-  if (!session) throw new Error('SessionProvider is required.');
-  return session;
+  const snapshot = useSyncExternalStore(subscribeSession, readSession);
+  return { ...snapshot, signIn, end: signOut };
 }

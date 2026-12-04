@@ -10,10 +10,12 @@ async function startApi(t) {
   await app.listen(0, '127.0.0.1');
   const baseUrl = await app.getUrl();
 
-  return async (path, { body, token, headers, ...options } = {}) => {
+  const defaultOrigin = process.env.FRONTEND_URL?.split(',')[0].trim() || 'http://localhost:5173';
+  return async (path, { body, token, origin = defaultOrigin, headers, ...options } = {}) => {
     const response = await fetch(`${baseUrl}/api${path}`, {
       ...options,
       headers: {
+        ...(origin && { Origin: origin }),
         ...(body !== undefined && { 'Content-Type': 'application/json' }),
         ...(token && { Authorization: `Bearer ${token}` }),
         ...headers,
@@ -27,4 +29,8 @@ async function startApi(t) {
   };
 }
 
-module.exports = { startApi };
+function responseCookie(response) {
+  return response.headers.get('set-cookie')?.split(';')[0];
+}
+
+module.exports = { startApi, responseCookie };

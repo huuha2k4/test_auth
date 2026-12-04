@@ -87,7 +87,7 @@ test('CRUD bookmark, quyền sở hữu và sắp xếp trên Neon', {
     [`/${first.id}`, 'DELETE'], [`/${first.id}/favorite`, 'PATCH', { isFavorite: true }],
     ['/reorder', 'PATCH', { category: 'HOSTING', ids: [privateLink.id, first.id] }],
   ]) {
-    assert.equal((await api(path, method, body, other.accessToken)).status, 404);
+    assert.equal((await api(path, method, body, other.accessToken)).status, 404, method + ' ' + path);
   }
   assert.equal((await api('/reorder', 'PATCH', { category: 'HOSTING', ids: [last.id, database.id] })).status, 404);
   assert.equal((await api('/reorder', 'PATCH', { category: 'HOSTING', ids: [last.id, last.id.toUpperCase()] })).status, 400);

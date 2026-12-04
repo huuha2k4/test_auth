@@ -1,9 +1,13 @@
 import axios from 'axios';
 
-export const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL?.trim() || 'http://localhost:3000/api',
+const options = {
+  baseURL: import.meta.env.PROD ? '/api' : import.meta.env.VITE_API_URL?.trim() || 'http://localhost:3000/api',
   timeout: 15_000,
-});
+  withCredentials: true,
+};
+
+export const api = axios.create(options);
+export const authenticatedApi = axios.create(options);
 
 export interface User {
   id: string;
@@ -15,7 +19,7 @@ export interface User {
 
 export type ResponseBody<T> = { success: true; data: T };
 type ApiError = { error?: { message?: string; details?: string[] } };
-type Login = { email: string; password: string };
+export type Login = { email: string; password: string };
 type Registration = Login & { fullName: string; confirmPassword: string };
 
 export function errorMessage(error: unknown) {
@@ -27,24 +31,13 @@ export function errorMessage(error: unknown) {
   return 'Đã xảy ra lỗi. Vui lòng thử lại.';
 }
 
-export const authorization = (token: string) => ({ headers: { Authorization: `Bearer ${token}` } });
-
 export async function register(values: Registration) {
   await api.post('/auth/register', values);
 }
 
-export async function login(values: Login) {
-  const response = await api.post<ResponseBody<{ accessToken: string; user: User }>>('/auth/login', values);
+export async function profile(signal: AbortSignal) {
+  const response = await authenticatedApi.get<ResponseBody<User>>('/auth/me', { signal });
   return response.data.data;
-}
-
-export async function profile(token: string, signal: AbortSignal) {
-  const response = await api.get<ResponseBody<User>>('/auth/me', { ...authorization(token), signal });
-  return response.data.data;
-}
-
-export async function logout(token: string) {
-  await api.post('/auth/logout', null, { ...authorization(token), timeout: 3000 });
 }
 
 export type Health =

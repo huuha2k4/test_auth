@@ -5,7 +5,7 @@ const { randomBytes, randomUUID } = require('node:crypto');
 const { test } = require('node:test');
 const { compare } = require('bcrypt');
 const { PrismaService } = require('../dist/prisma/prisma.service.js');
-const { startApi } = require('./http.cjs');
+const { startApi, responseCookie } = require('./http.cjs');
 
 test('Đăng ký, đăng nhập và kiểm tra dữ liệu trên Neon', {
   skip: !process.env.DATABASE_URL && 'Cần DATABASE_URL trong backend/.env',
@@ -66,5 +66,6 @@ test('Đăng ký, đăng nhập và kiểm tra dữ liệu trên Neon', {
 
   const parallel = await Promise.all(Array.from({ length: 15 }, () => request('/auth/me', { token: accessToken })));
   assert.ok(parallel.every(({ status, data }) => status === 200 && data.data.id === user.id));
-  assert.equal((await request('/auth/logout', { method: 'POST', token: accessToken })).status, 200);
+  assert.equal((await request('/auth/logout', { method: 'POST', headers: { Cookie: responseCookie(loggedIn) } })).status, 200);
+  assert.equal((await request('/auth/me', { token: accessToken })).status, 401);
 });

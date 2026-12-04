@@ -1,18 +1,14 @@
 import 'dotenv/config';
 
+export const accessTokenSeconds = 15 * 60;
+
 export function authSettings() {
   const secret = process.env.JWT_SECRET;
   if (!secret || Buffer.byteLength(secret, 'utf8') < 32) {
     throw new Error('JWT_SECRET phải có ít nhất 32 byte.');
   }
 
-  const expiry = /^(\d{1,8})(s|m|h|d)$/.exec(process.env.JWT_EXPIRES_IN ?? '1h');
-  if (!expiry || Number(expiry[1]) === 0) {
-    throw new Error('JWT_EXPIRES_IN phải có dạng như 30m hoặc 1h.');
-  }
-
-  const units = { s: 1, m: 60, h: 3600, d: 86400 } as const;
-  return { secret, expiresIn: Number(expiry[1]) * units[expiry[2] as keyof typeof units] };
+  return { secret, expiresIn: accessTokenSeconds };
 }
 
 export function frontendOrigins() {

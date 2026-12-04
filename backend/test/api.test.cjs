@@ -8,7 +8,6 @@ test('Hợp đồng API local với database chưa cấu hình', async (t) => {
   delete process.env.DATABASE_URL;
   process.env.NODE_ENV = 'production';
   process.env.JWT_SECRET = randomBytes(32).toString('hex');
-  process.env.JWT_EXPIRES_IN = '1h';
   process.env.FRONTEND_URL = 'http://localhost:5173';
   const request = await startApi(t);
 
@@ -32,6 +31,7 @@ test('Hợp đồng API local với database chưa cấu hình', async (t) => {
   } });
   assert.equal(allowed.status, 204);
   assert.equal(allowed.headers.get('access-control-allow-origin'), process.env.FRONTEND_URL);
+  assert.equal(allowed.headers.get('access-control-allow-credentials'), 'true');
   const blocked = await request('/health', { headers: { Origin: 'https://other.example' } });
   assert.equal(blocked.headers.get('access-control-allow-origin'), null);
 
@@ -49,15 +49,21 @@ test('Hợp đồng API local với database chưa cấu hình', async (t) => {
   assert.equal((await register({ unexpectedField: 1 })).status, 400);
   assert.equal((await register({})).status, 503);
   assert.equal((await request('/auth/me')).status, 401);
-  assert.equal((await request('/auth/logout', { method: 'POST' })).status, 401);
+  assert.equal((await request('/auth/refresh', { method: 'POST' })).status, 401);
+  for (const endpoint of ['/auth/login', '/auth/refresh', '/auth/logout']) {
+    assert.equal((await request(endpoint, { method: 'POST', origin: 'https://other.example' })).status, 403);
+    assert.equal((await request(endpoint, { method: 'POST', origin: null })).status, 403);
+  }
 
   const jwt = new JwtService({ secret: process.env.JWT_SECRET });
-  const claims = { sub: randomUUID(), iss: 'hacore-auth', aud: 'hacore-auth-web' };
+  const claims = { sub: randomUUID(), sid: randomUUID(), iss: 'hacore-auth', aud: 'hacore-auth-web' };
   const expired = jwt.sign(claims, { expiresIn: -10 });
   const valid = jwt.sign(claims, { expiresIn: 60 });
   const missingExpiry = jwt.sign(claims);
   assert.equal((await request('/auth/me', { token: expired })).status, 401);
   assert.equal((await request('/auth/me', { token: missingExpiry })).status, 401);
+  const { sid, ...legacyClaims } = claims;
+  assert.equal((await request('/auth/me', { token: jwt.sign(legacyClaims, { expiresIn: 60 }) })).status, 401);
   assert.equal((await request('/auth/me', { token: valid })).status, 503);
   const logout = await request('/auth/logout', { method: 'POST', token: valid });
   assert.equal(logout.status, 200);
@@ -75,7 +81,8 @@ test('Swagger hiển thị các endpoint local trong development', async (t) => 
   assert.equal((await request('/docs')).status, 200);
   const spec = await request('/docs-json');
   assert.equal(spec.status, 200);
-  assert.equal(Object.keys(spec.data.paths).length, 10);
+  assert.equal(Object.keys(spec.data.paths).length, 11);
+  assert.ok(spec.data.paths['/api/auth/refresh'].post);
   assert.ok(spec.data.components.securitySchemes.bearer);
   assert.ok(spec.data.paths['/api/bookmarks/reorder'].patch.security);
 });

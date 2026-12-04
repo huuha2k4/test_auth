@@ -1,8 +1,10 @@
-import { Body, Controller, Get, HttpCode, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Req, Res, UnauthorizedException, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import type { Request, Response } from 'express';
 import { AuthService } from './auth.service';
 import { LoginDto, RegisterDto } from './dto/auth.dto';
 import { JwtGuard } from './guards/jwt.guard';
+import { AuthCookieOriginGuard, clearRefreshCookie, readRefreshCookie, writeRefreshCookie } from './session-cookie';
 
 @ApiTags('Xác thực')
 @Controller('auth')
@@ -19,10 +21,28 @@ export class AuthController {
 
   @Post('login')
   @HttpCode(200)
+  @UseGuards(AuthCookieOriginGuard)
   @ApiOperation({ summary: 'Đăng nhập và nhận JWT' })
   @ApiResponse({ status: 401, description: 'Email hoặc mật khẩu sai.' })
-  login(@Body() dto: LoginDto) {
-    return this.auth.login(dto);
+  async login(@Body() dto: LoginDto, @Req() request: Request, @Res({ passthrough: true }) response: Response) {
+    const { session, data } = await this.auth.login(dto, readRefreshCookie(request));
+    writeRefreshCookie(response, session.token, session.expiresAt);
+    return data;
+  }
+
+  @Post('refresh')
+  @HttpCode(200)
+  @UseGuards(AuthCookieOriginGuard)
+  @ApiOperation({ summary: 'Đổi refresh cookie và nhận Access Token mới' })
+  async refresh(@Req() request: Request, @Res({ passthrough: true }) response: Response) {
+    try {
+      const { session, data } = await this.auth.refresh(readRefreshCookie(request));
+      writeRefreshCookie(response, session.token, session.expiresAt);
+      return data;
+    } catch (error) {
+      if (error instanceof UnauthorizedException) clearRefreshCookie(response);
+      throw error;
+    }
   }
 
   @Get('me')
@@ -35,10 +55,11 @@ export class AuthController {
 
   @Post('logout')
   @HttpCode(200)
-  @ApiBearerAuth()
-  @UseGuards(JwtGuard)
-  @ApiOperation({ summary: 'Xác nhận đăng xuất và để client hủy JWT' })
-  logout() {
+  @UseGuards(AuthCookieOriginGuard)
+  @ApiOperation({ summary: 'Thu hồi phiên và xóa refresh cookie' })
+  async logout(@Req() request: Request, @Res({ passthrough: true }) response: Response) {
+    await this.auth.logout(readRefreshCookie(request));
+    clearRefreshCookie(response);
     return { message: 'Đã đăng xuất.' };
   }
 }

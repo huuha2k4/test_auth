@@ -9,10 +9,10 @@ async function bootstrap() {
   if (!process.env.VERCEL) app.enableShutdownHooks();
   const port = Number(process.env.PORT ?? 3000);
   await app.listen(port);
-  if (!process.env.VERCEL) console.info(`Hacore Auth API · cổng ${port}`);
+  if (!process.env.VERCEL) console.info(`HaHome API · cổng ${port}`);
 }
 
 void bootstrap().catch(() => {
-  console.error('Không thể khởi động Hacore Auth API. Hãy kiểm tra cấu hình môi trường và cổng.');
+  console.error('Không thể khởi động HaHome API. Hãy kiểm tra cấu hình môi trường và cổng.');
   process.exitCode = 1;
 });

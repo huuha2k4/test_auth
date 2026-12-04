@@ -14,6 +14,7 @@ export async function configureApp(app: INestApplication) {
   });
   app.enableCors({
     origin: frontendOrigins(),
+    credentials: true,
     methods: ['GET', 'POST', 'PATCH', 'DELETE'],
     allowedHeaders: ['Content-Type', 'Authorization'],
   });
@@ -33,7 +34,7 @@ export async function configureApp(app: INestApplication) {
 
   if (process.env.NODE_ENV === 'development' && !process.env.VERCEL) {
     const { DocumentBuilder, SwaggerModule } = await import('@nestjs/swagger');
-    const config = new DocumentBuilder().setTitle('Hacore Auth API').setVersion('1.0').addBearerAuth().build();
+    const config = new DocumentBuilder().setTitle('HaHome API').setVersion('1.0').addBearerAuth().build();
     SwaggerModule.setup('api/docs', app, () => SwaggerModule.createDocument(app, config));
   }
 }

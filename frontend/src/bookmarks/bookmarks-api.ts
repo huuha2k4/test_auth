@@ -1,4 +1,4 @@
-import { api, authorization } from '../api';
+import { authenticatedApi } from '../api';
 import type { ResponseBody } from '../api';
 
 export const categoryLabels = {
@@ -35,29 +35,28 @@ export function bookmarkCategory(category: string): Category {
   return Object.hasOwn(categoryLabels, category) ? category as Category : 'OTHER';
 }
 
-export async function listBookmarks(token: string, signal: AbortSignal) {
-  const response = await api.get<ResponseBody<Bookmark[]>>('/bookmarks', { ...authorization(token), signal });
+export async function listBookmarks(signal: AbortSignal) {
+  const response = await authenticatedApi.get<ResponseBody<Bookmark[]>>('/bookmarks', { signal });
   return response.data.data;
 }
 
-export async function saveBookmark(token: string, input: BookmarkInput, id?: string) {
-  const headers = authorization(token);
+export async function saveBookmark(input: BookmarkInput, id?: string) {
   const response = id
-    ? await api.patch<ResponseBody<Bookmark>>(`/bookmarks/${id}`, input, headers)
-    : await api.post<ResponseBody<Bookmark>>('/bookmarks', input, headers);
+    ? await authenticatedApi.patch<ResponseBody<Bookmark>>(`/bookmarks/${id}`, input)
+    : await authenticatedApi.post<ResponseBody<Bookmark>>('/bookmarks', input);
   return response.data.data;
 }
 
-export async function removeBookmark(token: string, id: string) {
-  await api.delete(`/bookmarks/${id}`, authorization(token));
+export async function removeBookmark(id: string) {
+  await authenticatedApi.delete(`/bookmarks/${id}`);
 }
 
-export async function setBookmarkFavorite(token: string, id: string, isFavorite: boolean) {
-  const response = await api.patch<ResponseBody<Bookmark>>(`/bookmarks/${id}/favorite`, { isFavorite }, authorization(token));
+export async function setBookmarkFavorite(id: string, isFavorite: boolean) {
+  const response = await authenticatedApi.patch<ResponseBody<Bookmark>>(`/bookmarks/${id}/favorite`, { isFavorite });
   return response.data.data;
 }
 
-export async function reorderBookmarks(token: string, category: Category, ids: string[]) {
-  const response = await api.patch<ResponseBody<BookmarkOrder[]>>('/bookmarks/reorder', { category, ids }, authorization(token));
+export async function reorderBookmarks(category: Category, ids: string[]) {
+  const response = await authenticatedApi.patch<ResponseBody<BookmarkOrder[]>>('/bookmarks/reorder', { category, ids });
   return response.data.data;
 }

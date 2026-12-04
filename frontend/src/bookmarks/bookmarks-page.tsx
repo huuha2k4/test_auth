@@ -1,14 +1,31 @@
-import axios from 'axios';
-import { BookmarkPlus, CircleAlert, CircleCheck, ExternalLink, Globe, Plus, RefreshCw, Search, Star, X } from 'lucide-react';
+import {
+  BookmarkPlus,
+  CircleAlert,
+  CircleCheck,
+  LayoutGrid,
+  List,
+  Plus,
+  RefreshCw,
+  Search,
+  Star,
+  X,
+} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { errorMessage } from '../api';
 import { useAppSession } from '../app-layout';
-import { useSession } from '../session';
+import bookmarksBanner from '../assets/bookmarks-banner.jpg';
 import { BookmarkDialog, DeleteBookmarkDialog } from './bookmark-dialog';
-import { BookmarkGroup } from './bookmark-group';
+import { BookmarkGroup, CategoryIcon } from './bookmark-group';
 import { BookmarkIcon, websiteUrl } from './bookmark-icon';
 import {
-  bookmarkCategory, categories, categoryLabels, listBookmarks, removeBookmark, reorderBookmarks, saveBookmark, setBookmarkFavorite,
+  bookmarkCategory,
+  categories,
+  categoryLabels,
+  listBookmarks,
+  removeBookmark,
+  reorderBookmarks,
+  saveBookmark,
+  setBookmarkFavorite,
 } from './bookmarks-api';
 import type { Bookmark, Category } from './bookmarks-api';
 
@@ -16,12 +33,13 @@ type DialogState = { mode: 'add' } | { mode: 'edit' | 'delete'; bookmark: Bookma
 type Toast = { text: string; failed: boolean };
 
 function sortBookmarks(items: Bookmark[]) {
-  return [...items].sort((a, b) => a.sortOrder - b.sortOrder || a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+  return [...items].sort(
+    (a, b) => a.sortOrder - b.sortOrder || a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id),
+  );
 }
 
 export default function BookmarksPage() {
-  const { accessToken } = useAppSession();
-  const { end } = useSession();
+  const { sessionId } = useAppSession();
   const [items, setItems] = useState<Bookmark[] | null>(null);
   const [loadError, setLoadError] = useState('');
   const [dialogError, setDialogError] = useState('');
@@ -29,6 +47,7 @@ export default function BookmarksPage() {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<Category | ''>('');
   const [favoriteOnly, setFavoriteOnly] = useState(false);
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
   const [busy, setBusy] = useState(false);
@@ -36,15 +55,16 @@ export default function BookmarksPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    void listBookmarks(accessToken, controller.signal).then((result) => {
-      if (!controller.signal.aborted) setItems(result);
-    }).catch((error: unknown) => {
-      if (controller.signal.aborted) return;
-      if (axios.isAxiosError(error) && error.response?.status === 401) end();
-      else setLoadError(errorMessage(error));
-    });
+    void listBookmarks(controller.signal)
+      .then((result) => {
+        if (!controller.signal.aborted) setItems(result);
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        setLoadError(errorMessage(error));
+      });
     return () => controller.abort();
-  }, [accessToken, attempt, end]);
+  }, [sessionId, attempt]);
 
   useEffect(() => {
     if (!toast) return;
@@ -62,10 +82,6 @@ export default function BookmarksPage() {
       setToast({ text: success, failed: false });
     } catch (error) {
       rollback?.();
-      if (axios.isAxiosError(error) && error.response?.status === 401) {
-        end();
-        return;
-      }
       const text = errorMessage(error);
       if (dialog) setDialogError(text);
       setToast({ text, failed: true });
@@ -81,7 +97,7 @@ export default function BookmarksPage() {
   }
 
   function updateItem(bookmark: Bookmark) {
-    setItems((previous) => previous?.map((item) => item.id === bookmark.id ? bookmark : item) ?? null);
+    setItems((previous) => previous?.map((item) => (item.id === bookmark.id ? bookmark : item)) ?? null);
   }
 
   const sorted = sortBookmarks(items ?? []);
@@ -89,131 +105,322 @@ export default function BookmarksPage() {
   const groups = new Map<Category, Bookmark[]>();
   const counts = new Map<Category, number>();
   const favorites: Bookmark[] = [];
+
   for (const item of sorted) {
     const category = bookmarkCategory(item.category);
     counts.set(category, (counts.get(category) ?? 0) + 1);
     if ((filter && category !== filter) || (favoriteOnly && !item.isFavorite)) continue;
-    if (query && ![item.name, item.url, item.description].some((value) => value?.toLocaleLowerCase('vi').includes(query))) continue;
+    if (
+      query &&
+      ![item.name, item.url, item.description].some((value) => value?.toLocaleLowerCase('vi').includes(query))
+    ) {
+      continue;
+    }
     const group = groups.get(category) ?? [];
     group.push(item);
     groups.set(category, group);
     if (item.isFavorite) favorites.push(item);
   }
 
-  return <main className="bookmarks-page">
-    <header className="bookmark-heading">
-      <div>
-        <div className="bookmark-heading-line"><h1>Web &amp; API</h1>
-          {items && <span className="bookmark-total">{items.length} website</span>}
+  const visibleCategories = categories.filter((category) => (counts.get(category) ?? 0) > 0);
+
+  return (
+    <main className="bookmarks-page">
+      <section className="bookmarks-hero" aria-label="Website của tôi">
+        <img
+          src={bookmarksBanner}
+          alt="Website của tôi - Lưu trữ, quản lý và truy cập nhanh các website, công cụ bạn thường dùng."
+          className="bookmarks-hero-banner"
+        />
+      </section>
+
+      <div className="bookmarks-filter-bar">
+        <div className="bookmark-pills" role="tablist" aria-label="Lọc theo danh mục">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={filter === '' && !favoriteOnly}
+            className={`bookmark-pill${filter === '' && !favoriteOnly ? ' is-active' : ''}`}
+            onClick={() => {
+              setFilter('');
+              setFavoriteOnly(false);
+            }}
+          >
+            <LayoutGrid size={15} />
+            <span>Tất cả ({items?.length ?? 0})</span>
+          </button>
+
+          {visibleCategories.map((category) => (
+            <button
+              key={category}
+              type="button"
+              role="tab"
+              aria-selected={filter === category && !favoriteOnly}
+              className={`bookmark-pill${filter === category && !favoriteOnly ? ' is-active' : ''}`}
+              onClick={() => {
+                setFilter(category);
+                setFavoriteOnly(false);
+              }}
+            >
+              <CategoryIcon category={category} size={15} />
+              <span>
+                {categoryLabels[category]} ({counts.get(category) ?? 0})
+              </span>
+            </button>
+          ))}
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={favoriteOnly}
+            className={`bookmark-pill${favoriteOnly ? ' is-active' : ''}`}
+            onClick={() => {
+              setFavoriteOnly(!favoriteOnly);
+              setFilter('');
+            }}
+          >
+            <Star size={15} fill={favoriteOnly ? 'currentColor' : 'none'} />
+            <span>Yêu thích</span>
+          </button>
         </div>
-        <p className="muted">Lưu và mở nhanh các website, dashboard và công cụ bạn thường dùng.</p>
+
+        <div className="bookmarks-actions-right">
+          <label className="bookmark-inline-search">
+            <Search size={15} />
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              maxLength={200}
+              placeholder="Lọc nhanh..."
+              aria-label="Tìm website"
+            />
+          </label>
+
+          <div className="bookmark-view-toggle" role="group" aria-label="Chế độ hiển thị">
+            <button
+              type="button"
+              className={viewMode === 'grid' ? 'is-active' : undefined}
+              aria-label="Dạng lưới"
+              title="Dạng lưới"
+              onClick={() => setViewMode('grid')}
+            >
+              <LayoutGrid size={16} />
+            </button>
+            <button
+              type="button"
+              className={viewMode === 'list' ? 'is-active' : undefined}
+              aria-label="Dạng danh sách"
+              title="Dạng danh sách"
+              onClick={() => setViewMode('list')}
+            >
+              <List size={16} />
+            </button>
+          </div>
+
+          <button
+            type="button"
+            className="primary-button bookmark-button"
+            onClick={() => showDialog({ mode: 'add' })}
+            disabled={busy || items === null}
+          >
+            <Plus size={17} />
+            <span>Thêm website</span>
+          </button>
+        </div>
       </div>
-      <button type="button" className="primary-button bookmark-button" onClick={() => showDialog({ mode: 'add' })} disabled={busy || items === null}>
-        <Plus size={19} /> Thêm website
-      </button>
-    </header>
 
-    <div className="bookmark-toolbar">
-      <label className="bookmark-search">
-        <Search size={19} />
-        <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} maxLength={200}
-          placeholder="Tìm theo tên, URL hoặc ghi chú" aria-label="Tìm website" />
-      </label>
-      <select aria-label="Lọc theo danh mục" value={filter} onChange={(event) => {
-        const value = event.target.value;
-        setFilter(value ? bookmarkCategory(value) : '');
-      }}>
-        <option value="">Tất cả danh mục</option>
-        {categories.map((category) => <option key={category} value={category}>
-          {categoryLabels[category]}{items ? ` (${counts.get(category) ?? 0})` : ''}
-        </option>)}
-      </select>
-      <button type="button" className="secondary-button favorite-filter" aria-pressed={favoriteOnly}
-        onClick={() => setFavoriteOnly(!favoriteOnly)}><Star size={17} fill={favoriteOnly ? 'currentColor' : 'none'} /> Yêu thích</button>
-    </div>
-
-    {loadError ? <div className="bookmark-empty" role="alert">
-      <CircleAlert size={27} /><h2>Không tải được website</h2><p>{loadError}</p>
-      <button className="secondary-button" type="button" onClick={() => {
-        setLoadError('');
-        setItems(null);
-        setAttempt((value) => value + 1);
-      }}><RefreshCw size={16} /> Thử lại</button>
-    </div> : items === null ? <div role="status" aria-label="Đang tải website" className="bookmark-grid bookmark-skeletons">
-      {[0, 1, 2, 3].map((item) => <div className="bookmark-skeleton" key={item} aria-hidden="true"><i /><i /><i /></div>)}
-    </div> : items.length === 0 ? <div className="bookmark-empty">
-      <BookmarkPlus size={28} /><h2>Chưa lưu website nào</h2><p>Thêm lối tắt đầu tiên để mở nhanh từ đây.</p>
-      <button type="button" className="secondary-button" onClick={() => showDialog({ mode: 'add' })}><Plus size={16} /> Thêm website</button>
-    </div> : groups.size === 0 ? <div className="bookmark-empty">
-      <Search size={28} /><h2>Không tìm thấy website</h2><p>Thử đổi từ khóa hoặc bộ lọc.</p>
-      <button type="button" className="secondary-button" onClick={() => {
-        setSearch(''); setFilter(''); setFavoriteOnly(false);
-      }}>Xóa bộ lọc</button>
-    </div> : <>
-      {!favoriteOnly && favorites.length > 0 && <section className="bookmark-favorites" aria-labelledby="favorites-heading">
-        <div className="bookmark-group-title"><Star size={18} /><h2 id="favorites-heading">Yêu thích</h2><span>{favorites.length}</span></div>
-        <div className="bookmark-favorite-list">
-          {favorites.map((item) => {
-            const url = websiteUrl(item.url);
-            return url ? <a key={item.id} href={url.href} target="_blank" rel="noopener noreferrer"
-              aria-label={`Mở mục yêu thích ${item.name} trong tab mới`}>
-              <BookmarkIcon hostname={url.hostname} iconUrl={item.iconUrl} />
-              <span>{item.name}</span><ExternalLink size={14} />
-            </a> : <span className="bookmark-favorite-invalid" key={item.id}><Globe size={16} /> {item.name}</span>;
-          })}
+      {loadError ? (
+        <div className="bookmark-empty" role="alert">
+          <CircleAlert size={27} />
+          <h2>Không tải được website</h2>
+          <p>{loadError}</p>
+          <button
+            className="secondary-button"
+            type="button"
+            onClick={() => {
+              setLoadError('');
+              setItems(null);
+              setAttempt((value) => value + 1);
+            }}
+          >
+            <RefreshCw size={16} /> Thử lại
+          </button>
         </div>
-      </section>}
-      {categories.map((category) => {
-        const bookmarks = groups.get(category);
-        return bookmarks && <BookmarkGroup key={category} category={category} bookmarks={bookmarks} busy={busy}
-          onEdit={(bookmark) => showDialog({ mode: 'edit', bookmark })}
-          onDelete={(bookmark) => showDialog({ mode: 'delete', bookmark })}
-          onFavorite={(bookmark) => {
-            void change(bookmark.isFavorite ? 'Đã bỏ yêu thích.' : 'Đã thêm vào yêu thích.', async () => {
-              updateItem({ ...bookmark, isFavorite: !bookmark.isFavorite });
-              updateItem(await setBookmarkFavorite(accessToken, bookmark.id, !bookmark.isFavorite));
-            }, () => updateItem(bookmark));
+      ) : items === null ? (
+        <div role="status" aria-label="Đang tải website" className="bookmark-grid bookmark-skeletons">
+          {[0, 1, 2, 3, 4, 5].map((item) => (
+            <div className="bookmark-skeleton" key={item} aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </div>
+          ))}
+        </div>
+      ) : items.length === 0 ? (
+        <div className="bookmark-empty">
+          <BookmarkPlus size={28} />
+          <h2>Chưa lưu website nào</h2>
+          <p>Thêm lối tắt đầu tiên để mở nhanh từ đây.</p>
+          <button type="button" className="secondary-button" onClick={() => showDialog({ mode: 'add' })}>
+            <Plus size={16} /> Thêm website
+          </button>
+        </div>
+      ) : groups.size === 0 ? (
+        <div className="bookmark-empty">
+          <Search size={28} />
+          <h2>Không tìm thấy website</h2>
+          <p>Thử đổi từ khóa hoặc bộ lọc.</p>
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={() => {
+              setSearch('');
+              setFilter('');
+              setFavoriteOnly(false);
+            }}
+          >
+            Xóa bộ lọc
+          </button>
+        </div>
+      ) : (
+        <>
+          {!favoriteOnly && favorites.length > 0 && (
+            <section className="bookmark-favorites" aria-labelledby="favorites-heading">
+              <div className="bookmark-group-title">
+                <Star size={17} />
+                <h2 id="favorites-heading">Yêu thích</h2>
+                <span>{favorites.length}</span>
+              </div>
+              <div className="bookmark-favorite-list">
+                {favorites.map((item) => {
+                  const url = websiteUrl(item.url);
+                  return url ? (
+                    <a
+                      key={item.id}
+                      href={url.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`Mở mục yêu thích ${item.name} trong tab mới`}
+                    >
+                      <BookmarkIcon hostname={url.hostname} iconUrl={item.iconUrl} />
+                      <span>{item.name}</span>
+                    </a>
+                  ) : null;
+                })}
+              </div>
+            </section>
+          )}
+
+          {categories.map((category) => {
+            const categoryItems = groups.get(category);
+            if (!categoryItems?.length) return null;
+
+            return (
+              <BookmarkGroup
+                key={category}
+                category={category}
+                bookmarks={categoryItems}
+                viewMode={viewMode}
+                busy={busy}
+                onEdit={(bookmark) => showDialog({ mode: 'edit', bookmark })}
+                onDelete={(bookmark) => showDialog({ mode: 'delete', bookmark })}
+                onFavorite={(bookmark) => {
+                  const next = { ...bookmark, isFavorite: !bookmark.isFavorite };
+                  updateItem(next);
+                  void change(
+                    next.isFavorite ? `Đã thêm ${bookmark.name} vào yêu thích.` : `Đã bỏ yêu thích ${bookmark.name}.`,
+                    async () => {
+                      updateItem(await setBookmarkFavorite(bookmark.id, next.isFavorite));
+                    },
+                    () => updateItem(bookmark),
+                  );
+                }}
+                onReorder={(groupCategory, ids) => {
+                  const snapshot = items;
+                  const order = new Map(ids.map((id, index) => [id, index]));
+                  setItems(
+                    items.map((item) => {
+                      const nextOrder = order.get(item.id);
+                      return nextOrder === undefined ? item : { ...item, sortOrder: nextOrder };
+                    }),
+                  );
+                  void change(
+                    'Đã cập nhật thứ tự.',
+                    async () => {
+                      const updated = new Map(
+                        (await reorderBookmarks(groupCategory, ids)).map((row) => [row.id, row]),
+                      );
+                      setItems(
+                        (previous) =>
+                          previous?.map((item) => {
+                            const row = updated.get(item.id);
+                            return row ? { ...item, ...row } : item;
+                          }) ?? null,
+                      );
+                    },
+                    () => setItems(snapshot),
+                  );
+                }}
+              />
+            );
+          })}
+        </>
+      )}
+
+      {dialog && (dialog.mode === 'add' || dialog.mode === 'edit') && (
+        <BookmarkDialog
+          bookmark={dialog.mode === 'edit' ? dialog.bookmark : undefined}
+          busy={busy}
+          error={dialogError}
+          onDismiss={() => showDialog(null)}
+          onSave={async (values) => {
+            const editing = dialog.mode === 'edit' ? dialog.bookmark : undefined;
+            await change(
+              editing ? 'Đã cập nhật website.' : 'Đã thêm website.',
+              async () => {
+                const saved = await saveBookmark(values, editing?.id);
+                setItems((previous) =>
+                  editing
+                    ? previous?.map((item) => (item.id === saved.id ? saved : item)) ?? [saved]
+                    : [...(previous ?? []), saved],
+                );
+                showDialog(null);
+              },
+            );
           }}
-          onReorder={(category, ids) => {
-            if (ids.length > 1000) {
-              setToast({ text: 'Hãy lọc danh sách để sắp xếp tối đa 1000 website mỗi lần.', failed: true });
-              return;
-            }
-            void change('Đã lưu thứ tự website.', async () => {
-              const changes = new Map((await reorderBookmarks(accessToken, category, ids)).map((item) => [item.id, item]));
-              setItems((previous) => previous?.map((item) => ({ ...item, ...changes.get(item.id) })) ?? null);
+        />
+      )}
+
+      {dialog?.mode === 'delete' && (
+        <DeleteBookmarkDialog
+          bookmark={dialog.bookmark}
+          busy={busy}
+          error={dialogError}
+          onDismiss={() => showDialog(null)}
+          onConfirm={() => {
+            const target = dialog.bookmark;
+            void change('Đã xóa website.', async () => {
+              await removeBookmark(target.id);
+              setItems((previous) => previous?.filter((item) => item.id !== target.id) ?? null);
+              showDialog(null);
             });
-          }} />;
-      })}
-    </>}
+          }}
+        />
+      )}
 
-    {dialog?.mode === 'delete' ? <DeleteBookmarkDialog bookmark={dialog.bookmark} busy={busy} error={dialogError}
-      onDismiss={() => showDialog(null)} onConfirm={() => {
-        void change('Đã xóa website.', async () => {
-          await removeBookmark(accessToken, dialog.bookmark.id);
-          setItems((previous) => previous?.filter((item) => item.id !== dialog.bookmark.id) ?? null);
-          showDialog(null);
-        });
-      }} /> : dialog && <BookmarkDialog bookmark={dialog.mode === 'edit' ? dialog.bookmark : undefined}
-      busy={busy} error={dialogError} onDismiss={() => showDialog(null)} onSave={async (input) => {
-        const id = dialog.mode === 'edit' ? dialog.bookmark.id : undefined;
-        await change(id ? 'Đã cập nhật website.' : 'Đã thêm website.', async () => {
-          const bookmark = await saveBookmark(accessToken, input, id);
-          if (id) updateItem(bookmark);
-          else {
-            setItems((previous) => [...(previous ?? []), bookmark]);
-            if (search || filter || favoriteOnly) {
-              setSearch(''); setFilter(''); setFavoriteOnly(false);
-            }
-          }
-          showDialog(null);
-        });
-      }} />}
-
-    {toast && <div className={`bookmark-toast${toast.failed ? ' toast-error' : ''}`} role={toast.failed ? 'alert' : 'status'}>
-      {toast.failed ? <CircleAlert size={19} /> : <CircleCheck size={19} />}
-      <span>{toast.text}</span><button type="button" className="bookmark-tool" aria-label="Đóng thông báo"
-        onClick={() => setToast(null)}><X size={17} /></button>
-    </div>}
-  </main>;
+      {toast && (
+        <div
+          className={`bookmark-toast${toast.failed ? ' bookmark-toast-error' : ''}`}
+          role={toast.failed ? 'alert' : 'status'}
+        >
+          {toast.failed ? <CircleAlert size={18} /> : <CircleCheck size={18} />}
+          <span>{toast.text}</span>
+          <button type="button" aria-label="Đóng thông báo" onClick={() => setToast(null)}>
+            <X size={16} />
+          </button>
+        </div>
+      )}
+    </main>
+  );
 }
