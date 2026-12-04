@@ -1,5 +1,5 @@
 {
-  "name": "test-auth-web",
+  "name": "hacore-auth-web",
   "version": "1.0.0",
   "private": true,
   "type": "module",
