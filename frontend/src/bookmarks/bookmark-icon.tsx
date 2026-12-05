@@ -1,6 +1,13 @@
 import { Globe } from 'lucide-react';
 import { useState } from 'react';
 
+// These pages declare their tab icons outside the default /favicon.ico path.
+const nodarooIcon = '/nodaroo-free-favicon.webp';
+const tabIcons = new Map([
+  ['console.neon.tech', '/neon-console-favicon.ico'],
+  ['free.nodaroo.com', nodarooIcon],
+]);
+
 export function websiteUrl(input: string, allowMissingScheme = false): URL | null {
   const value = input.trim();
   const hostPort = /^(?:localhost|[^/:?#]+\.[^/:?#]+|\[[\da-f:]+\]):\d+(?:[/?#]|$)/i.test(value);
@@ -16,14 +23,22 @@ export function websiteUrl(input: string, allowMissingScheme = false): URL | nul
   }
 }
 
-export function BookmarkIcon({ hostname, iconUrl }: { hostname?: string; iconUrl?: string | null }) {
-  const [failed, setFailed] = useState<string[]>([]);
+export function BookmarkIcon({ url, iconUrl }: { url?: URL | null; iconUrl?: string | null }) {
   const custom = iconUrl && websiteUrl(iconUrl)?.href;
-  const favicon = hostname && `https://www.google.com/s2/favicons?domain=${encodeURIComponent(hostname)}&sz=64`;
-  const source = [custom, favicon].find((url): url is string => !!url && !failed.includes(url));
+  const tabIcon = url && tabIcons.get(url.hostname);
+  const siteIcon = url && `${url.origin}/favicon.ico`;
+  const googleIcon = url && `https://www.google.com/s2/favicons?domain=${encodeURIComponent(url.hostname)}&sz=64`;
+  const sources = [...new Set([custom, tabIcon, siteIcon, googleIcon].filter((source): source is string => !!source))];
 
-  return <span className="bookmark-icon" aria-hidden="true">
+  return <BookmarkIconImage key={JSON.stringify(sources)} sources={sources} />;
+}
+
+function BookmarkIconImage({ sources }: { sources: string[] }) {
+  const [sourceIndex, setSourceIndex] = useState(0);
+  const source = sources[sourceIndex];
+
+  return <span className={source === nodarooIcon ? 'bookmark-icon bookmark-icon-on-dark' : 'bookmark-icon'} aria-hidden="true">
     {source ? <img key={source} src={source} alt="" loading="lazy" referrerPolicy="no-referrer"
-      onError={() => setFailed((previous) => [...previous, source])} /> : <Globe size={20} />}
+      onError={() => setSourceIndex(sourceIndex + 1)} /> : <Globe size={20} />}
   </span>;
 }

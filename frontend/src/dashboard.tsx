@@ -273,7 +273,7 @@ export function Dashboard({ session }: { session: Session }) {
                             <Star size={11} fill="currentColor" />
                           </span>
                         )}
-                        <BookmarkIcon hostname={parsedUrl?.hostname} iconUrl={item.iconUrl} />
+                        <BookmarkIcon url={parsedUrl} iconUrl={item.iconUrl} />
                         <span className="shortcut-name">{item.name}</span>
                       </a>
                     );

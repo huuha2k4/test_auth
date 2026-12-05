@@ -28,7 +28,7 @@ export interface Bookmark {
   updatedAt: string;
 }
 
-export type BookmarkInput = { name: string; url: string; category: Category; description: string };
+export type BookmarkInput = { name: string; url: string; category: Category; description: string; icon_url: string };
 export type BookmarkOrder = Pick<Bookmark, 'id' | 'sortOrder' | 'updatedAt'>;
 
 export function bookmarkCategory(category: string): Category {
@@ -41,9 +41,10 @@ export async function listBookmarks(signal: AbortSignal) {
 }
 
 export async function saveBookmark(input: BookmarkInput, id?: string) {
+  const payload = { ...input, icon_url: input.icon_url || null };
   const response = id
-    ? await authenticatedApi.patch<ResponseBody<Bookmark>>(`/bookmarks/${id}`, input)
-    : await authenticatedApi.post<ResponseBody<Bookmark>>('/bookmarks', input);
+    ? await authenticatedApi.patch<ResponseBody<Bookmark>>(`/bookmarks/${id}`, payload)
+    : await authenticatedApi.post<ResponseBody<Bookmark>>('/bookmarks', payload);
   return response.data.data;
 }
 

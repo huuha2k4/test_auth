@@ -12,9 +12,11 @@
     "db:pull": "prisma db pull",
     "db:generate": "prisma generate",
     "db:migrate:sessions": "prisma db execute --file prisma/sql/20261204_auth_sessions.sql",
+    "db:migrate:knowledge-updated-at": "prisma db execute --file prisma/sql/20261205_knowledge_documents_updated_at.sql",
     "test:api": "node --test test/api.test.cjs",
     "test:neon": "node --test test/neon.test.cjs",
     "test:bookmarks": "node --test test/bookmarks.test.cjs",
+    "test:knowledge": "node --test test/knowledge.test.cjs",
     "test:sessions": "node --test test/sessions.test.cjs"
   },
   "dependencies": {

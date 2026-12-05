@@ -19,6 +19,8 @@ model User {
   lastLoginAt  DateTime?   @map("last_login_at") @db.Timestamptz(6)
   bookmarks    Bookmark[]
   authSessions AuthSession[]
+  knowledgeFolders KnowledgeFolder[]
+  knowledgeDocuments KnowledgeDocument[]
 
   @@map("users")
 }
@@ -54,4 +56,48 @@ model Bookmark {
 
   @@index([userId], map: "idx_bookmarks_user_id")
   @@map("bookmarks")
+}
+
+model KnowledgeFolder {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  parentId    String?  @map("parent_id") @db.Uuid
+  name        String   @db.VarChar(150)
+  description String?
+  color       String?  @default("#6366F1") @db.VarChar(20)
+  sortOrder   Int      @default(0) @map("sort_order")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_knowledge_folder_user")
+  parent      KnowledgeFolder? @relation("KnowledgeHierarchy", fields: [parentId, userId], references: [id, userId], onDelete: Restrict, onUpdate: NoAction, map: "fk_knowledge_folder_parent")
+  children    KnowledgeFolder[] @relation("KnowledgeHierarchy")
+  documents   KnowledgeDocument[]
+
+  @@unique([id, userId], map: "uq_knowledge_folder_owner")
+  @@index([userId, parentId], map: "idx_kf_user_parent")
+  @@index([userId, parentId, sortOrder], map: "idx_kf_sort_order")
+  @@map("knowledge_folders")
+}
+
+model KnowledgeDocument {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  folderId     String?   @map("folder_id") @db.Uuid
+  title        String    @db.VarChar(255)
+  content      Json      @default("{\"type\": \"doc\", \"content\": [{\"type\": \"paragraph\"}]}") @db.JsonB
+  contentText  String    @default("") @map("content_text")
+  isFavorite   Boolean   @default(false) @map("is_favorite")
+  sortOrder    Int       @default(0) @map("sort_order")
+  lastViewedAt DateTime? @map("last_viewed_at") @db.Timestamptz(6)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  /// Maintained by the database trigger for actual title or content changes.
+  updatedAt    DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_knowledge_document_user")
+  folder       KnowledgeFolder? @relation(fields: [folderId, userId], references: [id, userId], onDelete: Restrict, onUpdate: NoAction, map: "fk_knowledge_document_folder")
+
+  // Neon also has a partial favorite index and a recent-view index with NULLS LAST.
+  @@index([userId, folderId], map: "idx_kd_user_folder")
+  @@index([userId, folderId, sortOrder], map: "idx_kd_sort_order")
+  @@index([userId, updatedAt(sort: Desc)], map: "idx_kd_updated")
+  @@map("knowledge_documents")
 }

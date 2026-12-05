@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { BookmarkPlus, LoaderCircle, Trash2, X } from 'lucide-react';
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
@@ -15,6 +15,8 @@ const schema = z.object({
     .refine((value) => !!websiteUrl(value, true), 'Nhập đường dẫn HTTP hoặc HTTPS hợp lệ.'),
   category: z.enum(categories),
   description: z.string().trim().max(1000, 'Ghi chú tối đa 1000 ký tự.'),
+  icon_url: z.string().trim().max(2048, 'Đường dẫn ảnh tối đa 2048 ký tự.')
+    .refine((value) => !value || !!websiteUrl(value), 'Nhập đường dẫn ảnh HTTP hoặc HTTPS hợp lệ.'),
 });
 
 const suggestions = [
@@ -81,12 +83,20 @@ export function BookmarkDialog({ bookmark, busy, error, onDismiss, onSave }: {
       url: bookmark?.url ?? '',
       category: bookmarkCategory(bookmark?.category ?? 'OTHER'),
       description: bookmark?.description ?? '',
+      icon_url: bookmark?.iconUrl ?? '',
     },
   });
   const url = websiteUrl(useWatch({ control, name: 'url' }), true);
+  const origin = url?.origin;
+  const iconUrl = useWatch({ control, name: 'icon_url' });
+  const [preview, setPreview] = useState({ origin, iconUrl });
   const notesId = useId();
-  const iconHost = url?.hostname;
   const disabled = busy;
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => setPreview({ origin, iconUrl }), 350);
+    return () => window.clearTimeout(timeout);
+  }, [origin, iconUrl]);
 
   return <Dialog title={bookmark ? 'Chỉnh sửa website' : 'Thêm website'} busy={busy} onDismiss={onDismiss}>
     <form className="bookmark-form" noValidate onSubmit={handleSubmit(onSave)}>
@@ -106,8 +116,12 @@ export function BookmarkDialog({ bookmark, busy, error, onDismiss, onSave }: {
       </label>}
       <Field label="Tên website" placeholder="Ví dụ Vercel" disabled={disabled} error={errors.name?.message} {...register('name')} />
       <Field label="Đường dẫn URL" placeholder="vercel.com" inputMode="url" disabled={disabled} error={errors.url?.message} {...register('url')} />
-      {iconHost && <div className="bookmark-preview" aria-label="Xem trước tên miền">
-        <BookmarkIcon key={iconHost} hostname={iconHost} iconUrl={bookmark?.iconUrl} /><span>{iconHost}</span>
+      <Field label="Đường dẫn ảnh biểu tượng (tùy chọn)" placeholder="https://example.com/icon.png" inputMode="url"
+        disabled={disabled} error={errors.icon_url?.message} {...register('icon_url')} />
+      {url && <div className="bookmark-preview" aria-label="Xem trước biểu tượng website">
+        <BookmarkIcon url={preview.origin === origin ? url : null}
+          iconUrl={preview.iconUrl === iconUrl ? iconUrl : null} />
+        <span>{url.host}</span>
       </div>}
       <label className="field">Danh mục
         <select {...register('category')} disabled={disabled} aria-invalid={!!errors.category}>

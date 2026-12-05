@@ -92,7 +92,7 @@ Sau khi đăng nhập, mở **Web & API** ở thanh bên hoặc vào `/bookmarks
 | PATCH | `/api/bookmarks/:id/favorite` | `{ "isFavorite": true }` hoặc `false` |
 | PATCH | `/api/bookmarks/reorder` | `category` và mảng `ids` theo thứ tự mong muốn. Các mục ngoài mảng giữ vị trí tương đối |
 
-Sau khi tải lại `/bookmarks`, frontend khôi phục phiên và giữ nguyên đường dẫn. Backend không gọi URL website để lấy favicon. Trình duyệt gửi hostname đến dịch vụ favicon và dùng icon mặc định nếu ảnh không tải được.
+Sau khi tải lại `/bookmarks`, frontend khôi phục phiên và giữ nguyên đường dẫn. Trình duyệt ưu tiên URL ảnh biểu tượng do người dùng nhập, sau đó dùng favicon có sẵn cho Neon Console và Nodaroo Free. Với các trang khác, trình duyệt thử `/favicon.ico` của website rồi đến dịch vụ favicon của Google. Nếu ảnh vẫn không tải được, ứng dụng hiển thị biểu tượng quả địa cầu.
 
 ### Kiểm thử
 

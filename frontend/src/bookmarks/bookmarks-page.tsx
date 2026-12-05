@@ -7,6 +7,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Sparkles,
   Star,
   X,
 } from 'lucide-react';
@@ -126,12 +127,18 @@ export default function BookmarksPage() {
 
   return (
     <main className="bookmarks-page">
-      <section className="bookmarks-hero" aria-label="Website của tôi">
-        <img
-          src={bookmarksBanner}
-          alt="Website của tôi - Lưu trữ, quản lý và truy cập nhanh các website, công cụ bạn thường dùng."
-          className="bookmarks-hero-banner"
-        />
+      <section
+        className="bookmarks-hero"
+        aria-label="Website của tôi"
+        style={{ backgroundImage: `url(${bookmarksBanner})` }}
+      >
+        <div className="bookmarks-hero-copy">
+          <h1>
+            Website <span>của tôi</span>
+            <Sparkles className="hero-sparkles" size={26} fill="#fbbf24" aria-hidden="true" />
+          </h1>
+          <p>Lưu trữ, quản lý và truy cập nhanh các website, công cụ bạn thường dùng.</p>
+        </div>
       </section>
 
       <div className="bookmarks-filter-bar">
@@ -303,7 +310,7 @@ export default function BookmarksPage() {
                       rel="noopener noreferrer"
                       aria-label={`Mở mục yêu thích ${item.name} trong tab mới`}
                     >
-                      <BookmarkIcon hostname={url.hostname} iconUrl={item.iconUrl} />
+                      <BookmarkIcon url={url} iconUrl={item.iconUrl} />
                       <span>{item.name}</span>
                     </a>
                   ) : null;

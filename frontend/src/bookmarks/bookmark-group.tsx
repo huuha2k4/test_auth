@@ -75,7 +75,7 @@ function BookmarkCard({
 
   const openContent = (
     <>
-      <BookmarkIcon hostname={url?.hostname} iconUrl={bookmark.iconUrl} />
+      <BookmarkIcon url={url} iconUrl={bookmark.iconUrl} />
       <span className="bookmark-link-text">
         <strong>{bookmark.name}</strong>
         <small>{url?.host ?? 'Đường dẫn không hợp lệ'}</small>

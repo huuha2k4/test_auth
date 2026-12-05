@@ -1,9 +1,11 @@
-import { BadRequestException, ValidationPipe } from '@nestjs/common';
+import { BadRequestException, PayloadTooLargeException, ValidationPipe } from '@nestjs/common';
 import type { INestApplication } from '@nestjs/common';
 import type { NextFunction, Request, Response } from 'express';
+import { json } from 'express';
 import helmet from 'helmet';
 import { ApiExceptionFilter, ApiResponseInterceptor } from './common/http';
 import { frontendOrigins } from './common/settings';
+import { validKnowledgeRequestDepth } from './knowledge/tiptap';
 
 export async function configureApp(app: INestApplication) {
   app.setGlobalPrefix('api');
@@ -17,6 +19,13 @@ export async function configureApp(app: INestApplication) {
     credentials: true,
     methods: ['GET', 'POST', 'PATCH', 'DELETE'],
     allowedHeaders: ['Content-Type', 'Authorization'],
+  });
+  const parseKnowledgeJson = json({ limit: 1_114_112 });
+  app.use('/api/knowledge', (request: Request, response: Response, next: NextFunction) => {
+    parseKnowledgeJson(request, response, (error?: { status?: number }) => {
+      if (!error) return next(validKnowledgeRequestDepth(request.body) ? undefined : new BadRequestException());
+      next(error.status === 413 ? new PayloadTooLargeException() : new BadRequestException());
+    });
   });
   app.useGlobalPipes(new ValidationPipe({
     transform: true,

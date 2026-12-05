@@ -865,7 +865,7 @@ button:disabled {
   width: 2.55rem;
   height: 2.55rem;
   border-radius: 0.75rem;
-  background: var(--surface-secondary);
+  background: var(--bookmark-icon-background, var(--surface-secondary));
   overflow: hidden;
 }
 
@@ -1277,6 +1277,10 @@ button:disabled {
 
   .topbar-kbd {
     display: none;
+  }
+
+  .topbar-search input {
+    padding-right: 0.85rem;
   }
 
   .hahome-widgets {

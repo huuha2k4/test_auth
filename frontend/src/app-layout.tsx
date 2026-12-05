@@ -1,5 +1,6 @@
 import {
   Bell,
+  BookOpen,
   LayoutGrid,
   House,
   LogOut,
@@ -43,6 +44,10 @@ function SidebarContent({
         <NavLink to="/bookmarks" title="Website của tôi" onClick={onNavigate}>
           <LayoutGrid size={19} />
           <span>Website của tôi</span>
+        </NavLink>
+        <NavLink to="/knowledge" title="Kho kiến thức" onClick={onNavigate}>
+          <BookOpen size={19} />
+          <span>Kho kiến thức</span>
         </NavLink>
       </nav>
 
