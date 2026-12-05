@@ -94,6 +94,18 @@ Sau khi đăng nhập, mở **Web & API** ở thanh bên hoặc vào `/bookmarks
 
 Sau khi tải lại `/bookmarks`, frontend khôi phục phiên và giữ nguyên đường dẫn. Trình duyệt ưu tiên URL ảnh biểu tượng do người dùng nhập, sau đó dùng favicon có sẵn cho Neon Console và Nodaroo Free. Với các trang khác, trình duyệt thử `/favicon.ico` của website rồi đến dịch vụ favicon của Google. Nếu ảnh vẫn không tải được, ứng dụng hiển thị biểu tượng quả địa cầu.
 
+### Thông tin cá nhân và ảnh đại diện
+
+Chạy [SQL bổ sung `avatar_key`](backend/prisma/sql/20261205_users_avatar_key.sql) thủ công trên Neon trước khi dùng phiên bản backend có hồ sơ cá nhân. Script thêm một cột nullable, giữ nguyên dữ liệu đã có và có thể chạy lại. Ứng dụng và quá trình build không tự áp dụng script.
+
+Frontend đọc hồ sơ từ `GET /api/auth/me`. `PATCH /api/profile` nhận `fullName`. `POST /api/profile/avatar/uploads` nhận `contentType` và `size`, trả URL `PUT` có hiệu lực 5 phút và một ticket. Sau khi trình duyệt tải ảnh trực tiếp lên Tigris, `POST /api/profile/avatar/confirm` nhận ticket để backend xác minh và lưu WebP. `DELETE /api/profile/avatar` đưa hồ sơ về ảnh mặc định. Các API hồ sơ yêu cầu Bearer JWT. Email chỉ đọc.
+
+Đặt năm biến `S3_*` theo `backend/.env.example`, chỉ ở backend. Bucket giữ chế độ private. CORS của bucket cần cho phép origin của frontend gửi `PUT` với header `Content-Type`. Trình duyệt tự gửi `Content-Length` của Blob đã ký. Hồ sơ, đăng nhập và refresh trả URL đọc có hạn cho ảnh đã lưu. PostgreSQL chỉ giữ object key.
+
+Ảnh tạm dùng prefix `avatar-uploads/`. Backend dọn ảnh tạm khi xác nhận và dọn ảnh cũ sau khi database ghi thành công. Có thể đặt lifecycle hết hạn riêng cho prefix `avatar-uploads/` để dọn các lượt upload bị bỏ dở. Khi kho lưu trữ không xóa được một object, hoặc database mất kết nối đúng lúc commit và chưa thể xác minh ảnh đang dùng, tệp có thể cần dọn sau. [Tài liệu CORS của Tigris](https://www.tigrisdata.com/docs/buckets/cors/)
+
+`npm --prefix backend run test:profile` chạy kiểm thử hồ sơ. Test tích hợp cần `PROFILE_TEST_DATABASE_URL` trỏ đến PostgreSQL kiểm thử đã có schema người dùng, phiên và migration avatar. Test tích hợp dùng bộ giả lập S3 cục bộ.
+
 ### Kiểm thử
 
 ```powershell

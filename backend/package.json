@@ -14,12 +14,17 @@
     "db:migrate:sessions": "prisma db execute --file prisma/sql/20261204_auth_sessions.sql",
     "db:migrate:knowledge-updated-at": "prisma db execute --file prisma/sql/20261205_knowledge_documents_updated_at.sql",
     "test:api": "node --test test/api.test.cjs",
+    "test:ai": "node --test test/ai.test.cjs test/ai-multimodal.test.cjs",
     "test:neon": "node --test test/neon.test.cjs",
     "test:bookmarks": "node --test test/bookmarks.test.cjs",
     "test:knowledge": "node --test test/knowledge.test.cjs",
+    "test:profile": "node --test test/profile.test.cjs",
     "test:sessions": "node --test test/sessions.test.cjs"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1185.0",
+    "@aws-sdk/s3-request-presigner": "^3.1185.0",
+    "@google/genai": "^3.7.0",
     "@nestjs/common": "^11.1.0",
     "@nestjs/core": "^11.1.0",
     "@nestjs/jwt": "^11.0.0",
@@ -37,7 +42,8 @@
     "passport-jwt": "^4.0.1",
     "pg": "^8.16.0",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.2"
+    "rxjs": "^7.8.2",
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
     "@types/bcrypt": "^6.0.0",

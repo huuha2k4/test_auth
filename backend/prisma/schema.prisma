@@ -14,6 +14,7 @@ model User {
   fullName     String      @map("full_name") @db.VarChar(100)
   email        String      @unique @db.VarChar(255)
   passwordHash String      @map("password_hash")
+  avatarKey    String?     @map("avatar_key")
   createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime    @default(now()) @map("updated_at") @db.Timestamptz(6)
   lastLoginAt  DateTime?   @map("last_login_at") @db.Timestamptz(6)
@@ -21,8 +22,81 @@ model User {
   authSessions AuthSession[]
   knowledgeFolders KnowledgeFolder[]
   knowledgeDocuments KnowledgeDocument[]
+  aiConversations AiConversation[]
 
   @@map("users")
+}
+
+model AiConversation {
+  id        String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String      @map("user_id") @db.Uuid
+  title     String      @default("Cuộc trò chuyện mới") @db.VarChar(255)
+  model     String      @db.VarChar(100)
+  isPinned  Boolean     @default(false) @map("is_pinned")
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  /// Maintained by trg_ai_message_activity after message inserts or content/status updates.
+  updatedAt DateTime    @default(now()) @map("updated_at") @db.Timestamptz(6)
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "ai_conversations_user_id_fkey")
+  messages  AiMessage[]
+
+  // PostgreSQL CHECK ai_conversations_title_check requires a nonblank title.
+  @@index([userId, isPinned(sort: Desc), updatedAt(sort: Desc)], map: "idx_ai_conversations_user")
+  @@map("ai_conversations")
+}
+
+model AiMessage {
+  id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  conversationId String           @map("conversation_id") @db.Uuid
+  /// PostgreSQL generates this value using GENERATED ALWAYS AS IDENTITY.
+  sequenceNo     BigInt           @default(autoincrement()) @map("sequence_no")
+  role           String           @db.VarChar(20)
+  content        String           @default("")
+  model          String?          @db.VarChar(100)
+  status         String           @default("completed") @db.VarChar(20)
+  inputTokens    Int?             @map("input_tokens")
+  outputTokens   Int?             @map("output_tokens")
+  responseTimeMs Int?             @map("response_time_ms")
+  errorCode      String?          @map("error_code") @db.VarChar(100)
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  conversation   AiConversation   @relation(fields: [conversationId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "ai_messages_conversation_id_fkey")
+  attachments    AiAttachment[]
+
+  // PostgreSQL CHECK constraints enforce allowed roles/statuses and nonnegative metrics.
+  @@index([conversationId, sequenceNo], map: "idx_ai_messages_conversation")
+  @@map("ai_messages")
+}
+
+model AiAttachment {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  messageId String    @map("message_id") @db.Uuid
+  objectKey String    @unique(map: "ai_attachments_object_key_key") @map("object_key")
+  fileName  String    @map("file_name") @db.VarChar(255)
+  mimeType  String    @map("mime_type") @db.VarChar(100)
+  fileSize  BigInt    @map("file_size")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  message   AiMessage @relation(fields: [messageId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "ai_attachments_message_id_fkey")
+
+  // PostgreSQL CHECK ai_attachments_size_check requires a positive file size.
+  @@index([messageId], map: "idx_ai_attachments_message")
+  @@map("ai_attachments")
+}
+
+/// Upload and cleanup registry. Intentionally survives conversation deletion.
+model AiImageUpload {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  conversationId String   @map("conversation_id") @db.Uuid
+  objectKey      String   @unique @map("object_key")
+  fileName       String   @map("file_name") @db.VarChar(255)
+  mimeType       String   @map("mime_type") @db.VarChar(100)
+  fileSize       Int      @map("file_size")
+  state          String   @default("pending") @db.VarChar(20)
+  expiresAt      DateTime @map("expires_at") @db.Timestamptz(6)
+  cleanupAfter   DateTime @map("cleanup_after") @db.Timestamptz(6)
+
+  @@index([conversationId, userId], map: "idx_ai_uploads_conversation")
+  @@index([userId, state, cleanupAfter], map: "idx_ai_uploads_cleanup")
+  @@map("ai_image_uploads")
 }
 
 model AuthSession {

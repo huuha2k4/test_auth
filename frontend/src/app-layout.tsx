@@ -1,18 +1,21 @@
 import {
   Bell,
   BookOpen,
+  ChevronDown,
   LayoutGrid,
   House,
   LogOut,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
-  Search,
+  Sparkles,
+  UserRound,
   X,
 } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { NavLink, Navigate, Outlet, useLocation, useNavigate, useOutletContext } from 'react-router-dom';
-import { accountInitials, Brand, ThemeToggle } from './components';
+import { Brand, ThemeToggle } from './components';
+import { AccountAvatar } from './profile/account-avatar';
 import { useSession } from './session';
 import type { Session } from './session';
 
@@ -41,25 +44,35 @@ function SidebarContent({
           <House size={19} />
           <span>Trang chủ</span>
         </NavLink>
-        <NavLink to="/bookmarks" title="Website của tôi" onClick={onNavigate}>
+        <NavLink to="/bookmarks" title="Website hay dùng" onClick={onNavigate}>
           <LayoutGrid size={19} />
-          <span>Website của tôi</span>
+          <span>Website hay dùng</span>
         </NavLink>
         <NavLink to="/knowledge" title="Kho kiến thức" onClick={onNavigate}>
           <BookOpen size={19} />
           <span>Kho kiến thức</span>
         </NavLink>
+        <NavLink to="/ai" title="Trợ lý AI" onClick={onNavigate}>
+          <Sparkles size={19} />
+          <span>Trợ lý AI</span>
+        </NavLink>
       </nav>
 
       <div className="workspace-sidebar-bottom">
-        <div className="workspace-account" title={session.user.fullName}>
-          <span className="workspace-avatar" aria-hidden="true">
-            {accountInitials(session.user.fullName)}
-          </span>
-          <div className="workspace-account-info">
-            <strong>{session.user.fullName}</strong>
-            <small>{session.user.email}</small>
-          </div>
+        <div className="workspace-account">
+          <NavLink
+            to="/profile"
+            className="workspace-profile-link"
+            title="Thông tin cá nhân"
+            aria-label="Thông tin cá nhân"
+            onClick={onNavigate}
+          >
+            <AccountAvatar user={session.user} className="workspace-avatar" />
+            <div className="workspace-account-info">
+              <strong>{session.user.fullName}</strong>
+              <small>{session.user.email}</small>
+            </div>
+          </NavLink>
           <button
             className="icon-button workspace-logout-icon"
             type="button"
@@ -76,6 +89,14 @@ function SidebarContent({
   );
 }
 
+function getPageTitle(pathname: string) {
+  if (pathname.startsWith('/bookmarks')) return 'Website hay dùng';
+  if (pathname.startsWith('/knowledge')) return 'Kho kiến thức';
+  if (pathname.startsWith('/ai')) return 'Trợ lý AI';
+  if (pathname.startsWith('/profile')) return 'Thông tin cá nhân';
+  return 'Trang chủ';
+}
+
 export function AppLayout() {
   const { session, end, signingOut, logoutError } = useSession();
   const location = useLocation();
@@ -83,9 +104,9 @@ export function AppLayout() {
   const mobile = useSyncExternalStore(subscribeMobile, () => mobileViewport.matches);
   const [collapsed, setCollapsed] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
-  const searchInputRef = useRef<HTMLInputElement>(null);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
   const drawer = useRef<HTMLDialogElement>(null);
+  const userMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const dialog = drawer.current;
@@ -94,19 +115,34 @@ export function AppLayout() {
   }, [drawerOpen, mobile, session]);
 
   useEffect(() => {
-    function handleKeyDown(event: KeyboardEvent) {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault();
-        searchInputRef.current?.focus();
+    if (!userMenuOpen) return;
+    function handleOutside(event: PointerEvent) {
+      if (userMenuRef.current && !userMenuRef.current.contains(event.target as Node)) {
+        setUserMenuOpen(false);
       }
     }
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') setUserMenuOpen(false);
+    }
+    window.addEventListener('pointerdown', handleOutside);
+    window.addEventListener('keydown', handleEscape);
+    return () => {
+      window.removeEventListener('pointerdown', handleOutside);
+      window.removeEventListener('keydown', handleEscape);
+    };
+  }, [userMenuOpen]);
 
-  if (!session) return <Navigate to="/login" replace state={{
-    returnTo: location.pathname + location.search + location.hash,
-  }} />;
+  if (!session) {
+    return (
+      <Navigate
+        to="/login"
+        replace
+        state={{
+          returnTo: location.pathname + location.search + location.hash,
+        }}
+      />
+    );
+  }
 
   function closeDrawer() {
     setDrawerOpen(false);
@@ -123,6 +159,8 @@ export function AppLayout() {
       }}
     />
   );
+
+  const pageTitle = getPageTitle(location.pathname);
 
   return (
     <div className={`workspace${collapsed ? ' sidebar-collapsed' : ''}`}>
@@ -148,15 +186,6 @@ export function AppLayout() {
         <aside className="workspace-sidebar">
           <div className="workspace-sidebar-head">
             <Brand subtitle="My Digital Home" />
-            <button
-              type="button"
-              className="icon-button sidebar-collapse-btn"
-              onClick={() => setCollapsed(!collapsed)}
-              aria-label={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
-              title={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
-            >
-              {collapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
-            </button>
           </div>
           {content}
         </aside>
@@ -165,7 +194,7 @@ export function AppLayout() {
       <div className="workspace-main">
         <header className="workspace-topbar">
           <div className="topbar-left">
-            {mobile && (
+            {mobile ? (
               <button
                 type="button"
                 className="icon-button"
@@ -174,30 +203,18 @@ export function AppLayout() {
               >
                 <Menu size={20} />
               </button>
+            ) : (
+              <button
+                type="button"
+                className="icon-button sidebar-collapse-btn"
+                onClick={() => setCollapsed(!collapsed)}
+                aria-label={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
+                title={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
+              >
+                {collapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
+              </button>
             )}
-            <form
-              className="topbar-search"
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (searchQuery.trim()) {
-                  navigate('/bookmarks');
-                }
-              }}
-            >
-              <Search size={16} className="topbar-search-icon" aria-hidden="true" />
-              <input
-                ref={searchInputRef}
-                type="search"
-                placeholder="Tìm kiếm website, ghi chú, tiện ích..."
-                aria-label="Tìm kiếm website, ghi chú, tiện ích"
-                value={searchQuery}
-                onChange={(event) => setSearchQuery(event.target.value)}
-              />
-              <kbd className="topbar-kbd" aria-hidden="true">
-                <span>Ctrl</span>
-                <span>K</span>
-              </kbd>
-            </form>
+            <span className="topbar-page-title">{pageTitle}</span>
           </div>
 
           <div className="topbar-actions">
@@ -212,16 +229,60 @@ export function AppLayout() {
               <span className="bell-dot" aria-hidden="true" />
             </button>
             <ThemeToggle />
-            <div className="topbar-avatar" title={session.user.fullName}>
-              {accountInitials(session.user.fullName)}
+            <div className="topbar-user-wrap" ref={userMenuRef}>
+              <button
+                type="button"
+                className="topbar-user-trigger"
+                aria-haspopup="menu"
+                aria-expanded={userMenuOpen}
+                aria-label="Menu tài khoản"
+                onClick={() => setUserMenuOpen((prev) => !prev)}
+              >
+                <AccountAvatar user={session.user} className="topbar-avatar" />
+                <span className="topbar-user-name">{session.user.fullName}</span>
+                <ChevronDown size={15} className={userMenuOpen ? 'is-rotated' : undefined} aria-hidden="true" />
+              </button>
+
+              {userMenuOpen && (
+                <div className="topbar-user-dropdown" role="menu">
+                  <div className="topbar-user-meta">
+                    <strong>{session.user.fullName}</strong>
+                    <small>{session.user.email}</small>
+                  </div>
+                  <div className="topbar-user-divider" />
+                  <NavLink
+                    to="/profile"
+                    role="menuitem"
+                    onClick={() => setUserMenuOpen(false)}
+                  >
+                    <UserRound size={16} />
+                    <span>Thông tin cá nhân</span>
+                  </NavLink>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="is-danger"
+                    disabled={signingOut}
+                    onClick={() => {
+                      setUserMenuOpen(false);
+                      void end();
+                    }}
+                  >
+                    <LogOut size={16} />
+                    <span>{signingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}</span>
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </header>
 
         <div className="workspace-content">
-          {logoutError && <p className="notice notice-error session-logout-error" role="alert">
-            Không thể đăng xuất. {logoutError}
-          </p>}
+          {logoutError && (
+            <p className="notice notice-error session-logout-error" role="alert">
+              Không thể đăng xuất. {logoutError}
+            </p>
+          )}
           <Outlet key={session.sessionId} context={session} />
         </div>
       </div>

@@ -14,6 +14,7 @@ import {
   Folder,
   Globe,
   GripVertical,
+  Home,
   Layers,
   Pencil,
   Server,
@@ -36,6 +37,8 @@ type CardActions = {
 
 export function CategoryIcon({ category, size = 18 }: { category: Category; size?: number }) {
   switch (category) {
+    case 'MY_WEBSITES':
+      return <Home size={size} />;
     case 'HOSTING':
       return <Layers size={size} />;
     case 'DATABASE':

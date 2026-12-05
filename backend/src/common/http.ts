@@ -4,6 +4,7 @@ import {
 import type { Response } from 'express';
 import { map } from 'rxjs';
 import { Prisma } from '../generated/prisma/client';
+import { ApiCodedException } from './api-coded.exception';
 
 const statusMessages: Record<number, string> = {
   400: 'Dữ liệu gửi lên không hợp lệ.',
@@ -21,6 +22,12 @@ export class DatabaseHealthException extends HttpException {
   }
 }
 
+export class StorageUnavailableException extends HttpException {
+  constructor() {
+    super('Kho lưu trữ tạm thời không khả dụng. Vui lòng thử lại.', 503);
+  }
+}
+
 @Catch()
 export class ApiExceptionFilter implements ExceptionFilter {
   catch(error: unknown, host: ArgumentsHost) {
@@ -30,10 +37,18 @@ export class ApiExceptionFilter implements ExceptionFilter {
       return;
     }
     if (error instanceof HttpException) {
+      if (error instanceof ApiCodedException) {
+        response.status(error.getStatus()).json({
+          success: false,
+          error: { code: error.code, message: error.message },
+          ...(error.data ? { data: error.data } : {}),
+        });
+        return;
+      }
       const status = error.getStatus();
       const payload = error.getResponse();
       const details = typeof payload === 'object' && 'message' in payload ? payload.message : undefined;
-      const message = typeof payload === 'string' && status < 500
+      const message = typeof payload === 'string' && (status < 500 || error instanceof StorageUnavailableException)
         ? payload
         : statusMessages[status] ?? 'Máy chủ chưa thể xử lý yêu cầu. Vui lòng thử lại.';
       response.status(status).json({

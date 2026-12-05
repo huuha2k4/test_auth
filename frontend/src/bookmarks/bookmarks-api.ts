@@ -2,6 +2,7 @@ import { authenticatedApi } from '../api';
 import type { ResponseBody } from '../api';
 
 export const categoryLabels = {
+  MY_WEBSITES: 'Website của tôi',
   HOSTING: 'Hosting',
   DATABASE: 'Cơ sở dữ liệu',
   CLOUD: 'Cloud & VPS',

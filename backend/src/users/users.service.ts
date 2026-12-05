@@ -1,10 +1,13 @@
 import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
+import { StorageService } from '../storage/storage.service';
+import { ownedAvatarKey } from './avatar-image';
 import { UsersRepository } from './users.repository';
+import type { UserProfileRow } from './users.repository';
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly users: UsersRepository) {}
+  constructor(private readonly users: UsersRepository, private readonly storage: StorageService) {}
 
   findIdByEmail(email: string) {
     return this.users.findIdByEmail(email);
@@ -28,7 +31,19 @@ export class UsersService {
   async profile(id: string) {
     const user = await this.users.findProfile(id);
     if (!user) throw new UnauthorizedException();
-    return user;
+    return this.present(user);
+  }
+
+  async updateProfile(id: string, fullName: string) {
+    return this.present(await this.users.updateName(id, fullName));
+  }
+
+  async present({ avatarKey, ...user }: UserProfileRow) {
+    const hasAvatar = ownedAvatarKey(user.id, avatarKey);
+    const avatarUrl = hasAvatar
+      ? await this.storage.presignDownload(avatarKey, 3600).catch(() => null)
+      : null;
+    return { ...user, hasAvatar, avatarUrl };
   }
 
   async recordLogin(id: string) {

@@ -548,7 +548,15 @@ export default function KnowledgePage() {
         ? recentDocs
         : tab === 'updated'
           ? overview?.recentlyUpdated ?? []
-          : documents;
+          : !folderId && documents?.length === 0 && (overview?.recentlyUpdated.length ?? 0) > 0
+            ? overview?.recentlyUpdated ?? []
+            : documents;
+
+  const showingRecentFallback =
+    tab === 'all' &&
+    !folderId &&
+    documents?.length === 0 &&
+    (overview?.recentlyUpdated.length ?? 0) > 0;
 
   const isEmptyRoot =
     !folderId &&
@@ -569,9 +577,9 @@ export default function KnowledgePage() {
 
   return (
     <main className="knowledge-page">
-      <header className="knowledge-header">
-        <div>
-          {folderId && (
+      {folderId ? (
+        <header className="knowledge-header">
+          <div>
             <nav className="knowledge-breadcrumbs" aria-label="Đường dẫn thư mục">
               <Link to="/knowledge">
                 <Home size={14} />
@@ -588,48 +596,112 @@ export default function KnowledgePage() {
                 </span>
               ))}
             </nav>
-          )}
-          <div className="knowledge-title-row">
-            <span className="knowledge-title-icon" aria-hidden="true">
-              <BookOpen size={22} />
-            </span>
-            <div>
-              <h1>{currentFolder ? currentFolder.name : 'Kho kiến thức'}</h1>
-              <p className="muted">
-                {currentFolder?.description ??
-                  'Lưu trữ tài liệu, ghi chú học tập và hệ thống hóa kiến thức cá nhân theo thư mục.'}
-              </p>
+            <div className="knowledge-title-row">
+              <span
+                className="knowledge-title-icon"
+                style={
+                  currentFolder?.color
+                    ? { backgroundColor: `${currentFolder.color}1A`, color: currentFolder.color }
+                    : undefined
+                }
+                aria-hidden="true"
+              >
+                <Folder size={22} />
+              </span>
+              <div>
+                <h1>{currentFolder ? currentFolder.name : 'Thư mục'}</h1>
+                <p className="muted">
+                  {currentFolder?.description ?? 'Quản lý thư mục con và tài liệu bên trong.'}
+                </p>
+              </div>
             </div>
           </div>
-        </div>
 
-        <div className="knowledge-header-actions">
-          <button
-            type="button"
-            className="secondary-button"
-            disabled={busy || loading}
-            onClick={() => {
-              setDialogError('');
-              setDialog({ type: 'create-folder' });
-            }}
-          >
-            <FolderPlus size={17} />
-            <span>Tạo thư mục</span>
-          </button>
-          <button
-            type="button"
-            className="primary-button knowledge-primary-btn"
-            disabled={busy || loading}
-            onClick={() => {
-              setDialogError('');
-              setDialog({ type: 'create-doc' });
-            }}
-          >
-            <FilePlus2 size={17} />
-            <span>Tạo tài liệu</span>
-          </button>
-        </div>
-      </header>
+          <div className="knowledge-header-actions">
+            <button
+              type="button"
+              className="secondary-button"
+              disabled={busy || loading}
+              onClick={() => {
+                setDialogError('');
+                setDialog({ type: 'create-folder' });
+              }}
+            >
+              <FolderPlus size={17} />
+              <span>Tạo thư mục</span>
+            </button>
+            <button
+              type="button"
+              className="primary-button knowledge-primary-btn"
+              disabled={busy || loading}
+              onClick={() => {
+                setDialogError('');
+                setDialog({ type: 'create-doc' });
+              }}
+            >
+              <FilePlus2 size={17} />
+              <span>Tạo tài liệu</span>
+            </button>
+          </div>
+        </header>
+      ) : (
+        <section className="knowledge-hero" aria-label="Kho kiến thức">
+          <div className="knowledge-hero-copy">
+            <h1>
+              Kho <span>kiến thức</span>
+            </h1>
+            <p>Lưu trữ tài liệu, ghi chú học tập và hệ thống hóa kiến thức cá nhân theo thư mục.</p>
+
+            <div className="knowledge-hero-bottom">
+              <div className="knowledge-hero-actions">
+                <button
+                  type="button"
+                  className="secondary-button"
+                  disabled={busy || loading}
+                  onClick={() => {
+                    setDialogError('');
+                    setDialog({ type: 'create-folder' });
+                  }}
+                >
+                  <FolderPlus size={16} />
+                  <span>Tạo thư mục</span>
+                </button>
+                <button
+                  type="button"
+                  className="primary-button knowledge-primary-btn"
+                  disabled={busy || loading}
+                  onClick={() => {
+                    setDialogError('');
+                    setDialog({ type: 'create-doc' });
+                  }}
+                >
+                  <FilePlus2 size={16} />
+                  <span>Tạo tài liệu</span>
+                </button>
+              </div>
+
+              {overview && (
+                <div className="knowledge-hero-stats" aria-label="Thống kê nhanh">
+                  <span>{overview.folderCount} thư mục</span>
+                  <span>{overview.documentCount} tài liệu</span>
+                  <span>{overview.favoriteCount} yêu thích</span>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <svg className="knowledge-hero-art" viewBox="0 0 280 140" aria-hidden="true">
+            <rect x="48" y="24" width="124" height="92" rx="12" fill="#ffffff" stroke="#dbe6fa" strokeWidth="2" />
+            <rect x="64" y="42" width="68" height="8" rx="4" fill="#1d63ed" opacity="0.85" />
+            <rect x="64" y="58" width="92" height="6" rx="3" fill="#cbd5e1" />
+            <rect x="64" y="70" width="82" height="6" rx="3" fill="#cbd5e1" />
+            <rect x="64" y="82" width="56" height="6" rx="3" fill="#cbd5e1" />
+            <rect x="148" y="46" width="84" height="68" rx="12" fill="#1d63ed" opacity="0.12" />
+            <rect x="158" y="54" width="76" height="60" rx="10" fill="#ffffff" stroke="#bfdbfe" strokeWidth="2" />
+            <path d="M180 72h32M180 84h24M180 96h28" stroke="#3b82f6" strokeWidth="3.5" strokeLinecap="round" />
+          </svg>
+        </section>
+      )}
 
       <div className="knowledge-toolbar">
         <label className="knowledge-search">
@@ -847,76 +919,78 @@ export default function KnowledgePage() {
             </section>
           )}
 
-          <section className="knowledge-section" aria-labelledby="docs-heading">
-            <div className="knowledge-section-head">
-              <h2 id="docs-heading">
-                {tab === 'favorites'
-                  ? 'Tài liệu yêu thích'
-                  : tab === 'recent'
-                    ? 'Xem gần đây'
-                    : tab === 'updated'
-                      ? 'Mới chỉnh sửa'
-                      : 'Tài liệu'}
-              </h2>
-              {displayedDocs && <span>{displayedDocs.length}</span>}
-            </div>
+          {(displayedDocs === null || displayedDocs.length > 0 || tab !== 'all' || !folders?.length) && (
+            <section className="knowledge-section" aria-labelledby="docs-heading">
+              <div className="knowledge-section-head">
+                <h2 id="docs-heading">
+                  {tab === 'favorites'
+                    ? 'Tài liệu yêu thích'
+                    : tab === 'recent'
+                      ? 'Xem gần đây'
+                      : tab === 'updated' || showingRecentFallback
+                        ? 'Tài liệu mới chỉnh sửa'
+                        : 'Tài liệu'}
+                </h2>
+                {displayedDocs && <span>{displayedDocs.length}</span>}
+              </div>
 
-            {displayedDocs === null ? (
-              <div className="knowledge-empty" role="status">
-                Đang tải tài liệu…
-              </div>
-            ) : displayedDocs.length === 0 ? (
-              <div className="knowledge-empty">
-                <FileText size={26} />
-                <h3>Chưa có tài liệu nào</h3>
-                <p>Nhấn "Tạo tài liệu" để bắt đầu viết ghi chú mới.</p>
-              </div>
-            ) : (
-              <div className={`knowledge-grid${viewMode === 'list' ? ' is-list' : ''}`}>
-                {displayedDocs.map((doc, index) => (
-                  <DocumentCard
-                    key={doc.id}
-                    doc={doc}
-                    index={index}
-                    total={displayedDocs.length}
-                    canReorder={tab === 'all'}
-                    busy={busy}
-                    onFavorite={(target) => {
-                      void runAction(
-                        target.isFavorite ? 'Đã bỏ yêu thích.' : 'Đã thêm vào yêu thích.',
-                        async () => {
-                          await setDocumentFavorite(target.id, !target.isFavorite);
-                        },
-                        false,
-                      );
-                    }}
-                    onRename={(target) => {
-                      setDialogError('');
-                      setDialog({ type: 'rename-doc', doc: target });
-                    }}
-                    onMove={(target) => {
-                      setDialogError('');
-                      setDialog({ type: 'move-doc', doc: target });
-                    }}
-                    onDuplicate={(target) => {
-                      void runAction(
-                        `Đã tạo bản sao của "${target.title}".`,
-                        async () => {
-                          await duplicateDocument(target.id);
-                        },
-                        false,
-                      );
-                    }}
-                    onDelete={(target) => {
-                      setDialogError('');
-                      setDialog({ type: 'delete-doc', doc: target });
-                    }}
-                    onReorder={(idx, delta) => void handleReorderDocuments(idx, delta)}
-                  />
-                ))}
-              </div>
-            )}
-          </section>
+              {displayedDocs === null ? (
+                <div className="knowledge-empty" role="status">
+                  Đang tải tài liệu…
+                </div>
+              ) : displayedDocs.length === 0 ? (
+                <div className="knowledge-empty">
+                  <FileText size={26} />
+                  <h3>Chưa có tài liệu nào</h3>
+                  <p>Nhấn "Tạo tài liệu" để bắt đầu viết ghi chú mới.</p>
+                </div>
+              ) : (
+                <div className={`knowledge-grid${viewMode === 'list' ? ' is-list' : ''}`}>
+                  {displayedDocs.map((doc, index) => (
+                    <DocumentCard
+                      key={doc.id}
+                      doc={doc}
+                      index={index}
+                      total={displayedDocs.length}
+                      canReorder={tab === 'all' && !showingRecentFallback}
+                      busy={busy}
+                      onFavorite={(target) => {
+                        void runAction(
+                          target.isFavorite ? 'Đã bỏ yêu thích.' : 'Đã thêm vào yêu thích.',
+                          async () => {
+                            await setDocumentFavorite(target.id, !target.isFavorite);
+                          },
+                          false,
+                        );
+                      }}
+                      onRename={(target) => {
+                        setDialogError('');
+                        setDialog({ type: 'rename-doc', doc: target });
+                      }}
+                      onMove={(target) => {
+                        setDialogError('');
+                        setDialog({ type: 'move-doc', doc: target });
+                      }}
+                      onDuplicate={(target) => {
+                        void runAction(
+                          `Đã tạo bản sao của "${target.title}".`,
+                          async () => {
+                            await duplicateDocument(target.id);
+                          },
+                          false,
+                        );
+                      }}
+                      onDelete={(target) => {
+                        setDialogError('');
+                        setDialog({ type: 'delete-doc', doc: target });
+                      }}
+                      onReorder={(idx, delta) => void handleReorderDocuments(idx, delta)}
+                    />
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
         </>
       )}
 

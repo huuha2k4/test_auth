@@ -1,5 +1,5 @@
-import { List } from 'lucide-react';
-import { Fragment } from 'react';
+import { Check, Copy, List, WrapText } from 'lucide-react';
+import { Fragment, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { TipTapDoc, TipTapMark, TipTapNode } from './knowledge-api';
 
@@ -92,6 +92,44 @@ function renderTextWithMarks(text: string, marks: TipTapMark[] | undefined, key:
   }, text);
 }
 
+function CodeBlockView({ code, language }: { code: string; language?: string | null }) {
+  const [copied, setCopied] = useState(false);
+  const [wrapped, setWrapped] = useState(true);
+
+  function handleCopy() {
+    void navigator.clipboard?.writeText(code).then(() => {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1600);
+    });
+  }
+
+  return (
+    <div className="knowledge-code-wrap">
+      <div className="knowledge-code-head">
+        <span>{language || 'Code'}</span>
+        <div className="knowledge-code-actions">
+          <button
+            type="button"
+            className={wrapped ? 'is-active' : undefined}
+            onClick={() => setWrapped((prev) => !prev)}
+            title={wrapped ? 'Cuộn ngang' : 'Tự xuống dòng'}
+          >
+            <WrapText size={13} />
+            <span>{wrapped ? 'Xuống dòng' : 'Cuộn ngang'}</span>
+          </button>
+          <button type="button" onClick={handleCopy} title="Sao chép mã">
+            {copied ? <Check size={13} /> : <Copy size={13} />}
+            <span>{copied ? 'Đã chép' : 'Sao chép'}</span>
+          </button>
+        </div>
+      </div>
+      <pre className={`knowledge-code-block${wrapped ? ' is-wrapped' : ''}`}>
+        <code>{code}</code>
+      </pre>
+    </div>
+  );
+}
+
 function renderNodes(
   nodes: TipTapNode[] | undefined,
   headingIds: Map<TipTapNode, string>,
@@ -139,12 +177,10 @@ function renderNodes(
       case 'blockquote':
         return <blockquote key={key}>{renderNodes(node.content, headingIds, key)}</blockquote>;
 
-      case 'codeBlock':
-        return (
-          <pre key={key} className="knowledge-code-block">
-            <code>{nodePlainText(node)}</code>
-          </pre>
-        );
+      case 'codeBlock': {
+        const lang = typeof node.attrs?.language === 'string' ? node.attrs.language : null;
+        return <CodeBlockView key={key} code={nodePlainText(node)} language={lang} />;
+      }
 
       case 'horizontalRule':
         return <hr key={key} />;

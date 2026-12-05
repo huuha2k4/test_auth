@@ -3,11 +3,11 @@ import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from
 import { authSettings } from '../common/settings';
 import type { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { userProfileFields } from '../users/users.repository';
 
 const sessionLifetimeSeconds = 30 * 24 * 60 * 60;
 const overlapSeconds = 10;
 const refreshFormat = /^([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\.(0|[1-9]\d{0,9})\.([a-zA-Z0-9_-]{43})\.([a-zA-Z0-9_-]{43})$/;
-const profileFields = { id: true, fullName: true, email: true, createdAt: true, lastLoginAt: true } as const;
 type LockedSession = { overlapping: boolean; expiresAtMs: bigint };
 
 function digest(value: string) {
@@ -74,7 +74,7 @@ export class RefreshSessionsService {
     const result = await this.locked(presented.id, async (db, active) => {
       const row = await db.authSession.findUnique({
         where: { id: presented.id },
-        include: { user: { select: profileFields } },
+        include: { user: { select: userProfileFields } },
       });
       if (!row || presented.generation > row.generation) return null;
 

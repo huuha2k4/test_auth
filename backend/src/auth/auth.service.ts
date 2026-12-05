@@ -4,6 +4,7 @@ import { compare, hash } from 'bcrypt';
 import { randomUUID } from 'node:crypto';
 import { accessTokenSeconds } from '../common/settings';
 import { UsersService } from '../users/users.service';
+import type { UserProfileRow } from '../users/users.repository';
 import { LoginDto, RegisterDto } from './dto/auth.dto';
 import { RefreshSessionsService } from './refresh-sessions.service';
 
@@ -50,8 +51,11 @@ export class AuthService {
     return this.sessions.revoke(token);
   }
 
-  private async access(sessionId: string, user: Awaited<ReturnType<UsersService['profile']>>) {
-    const accessToken = await this.jwt.signAsync({ sub: user.id, sid: sessionId }, { jwtid: randomUUID() });
+  private async access(sessionId: string, row: UserProfileRow) {
+    const [accessToken, user] = await Promise.all([
+      this.jwt.signAsync({ sub: row.id, sid: sessionId }, { jwtid: randomUUID() }),
+      this.users.present(row),
+    ]);
     return { accessToken, expiresIn: accessTokenSeconds, sessionId, user };
   }
 

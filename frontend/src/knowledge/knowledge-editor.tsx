@@ -35,7 +35,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { errorMessage } from '../api';
 import { getDocument, updateDocument } from './knowledge-api';
-import type { KnowledgeDocumentDetail, TipTapDoc } from './knowledge-api';
+import type { KnowledgeDocumentDetail, TipTapDoc, TipTapMark, TipTapNode } from './knowledge-api';
 
 type SaveState = 'idle' | 'dirty' | 'saving' | 'saved' | 'error' | 'conflict';
 
@@ -46,6 +46,164 @@ function normalizeLinkUrl(input: string): string | null {
   if (!trimmed) return null;
   if (/^(?:https?:\/\/|mailto:|tel:|\/|#)/i.test(trimmed)) return trimmed;
   return `https://${trimmed}`;
+}
+
+const ALLOWED_BLOCK_TYPES = new Set([
+  'paragraph',
+  'heading',
+  'bulletList',
+  'orderedList',
+  'blockquote',
+  'codeBlock',
+  'horizontalRule',
+  'table',
+]);
+
+function sanitizeMarks(marks: TipTapMark[] | undefined, inCodeBlock: boolean): TipTapMark[] | undefined {
+  if (!marks?.length || inCodeBlock) return undefined;
+  const seen = new Set<string>();
+  const cleaned: TipTapMark[] = [];
+
+  for (const mark of marks) {
+    if (seen.has(mark.type)) continue;
+    if (mark.type === 'link') {
+      const href = typeof mark.attrs?.href === 'string' ? mark.attrs.href.trim() : '';
+      if (!href || href.length > 2048 || /[\s\u0000-\u001F\u007F\\]/.test(href)) continue;
+      if (!/^(?:https?:\/\/[^/]|mailto:[^/?#]|tel:[^/?#]|\/(?!\/)|#)/i.test(href)) continue;
+      seen.add('link');
+      const target = mark.attrs?.target === '_blank' ? '_blank' : mark.attrs?.target === '_self' ? '_self' : null;
+      cleaned.push({
+        type: 'link',
+        attrs: {
+          href,
+          target,
+          rel: target === '_blank' ? 'noopener noreferrer nofollow' : null,
+          class: null,
+        },
+      });
+    } else if (['bold', 'italic', 'underline', 'strike', 'code'].includes(mark.type)) {
+      seen.add(mark.type);
+      cleaned.push({ type: mark.type });
+    }
+  }
+
+  return cleaned.length ? cleaned : undefined;
+}
+
+function sanitizeNode(node: TipTapNode, inCodeBlock = false): TipTapNode | null {
+  if (node.type === 'text') {
+    if (!node.text) return null;
+    const marks = sanitizeMarks(node.marks, inCodeBlock);
+    return marks ? { type: 'text', text: node.text, marks } : { type: 'text', text: node.text };
+  }
+
+  if (node.type === 'hardBreak') {
+    return inCodeBlock ? null : { type: 'hardBreak' };
+  }
+
+  if (node.type === 'horizontalRule') {
+    return { type: 'horizontalRule' };
+  }
+
+  if (node.type === 'paragraph') {
+    const content = (node.content ?? [])
+      .map((child) => sanitizeNode(child, false))
+      .filter((child): child is TipTapNode => child !== null);
+    return content.length ? { type: 'paragraph', content } : { type: 'paragraph' };
+  }
+
+  if (node.type === 'heading') {
+    const rawLevel = Number(node.attrs?.level ?? 1);
+    const level = rawLevel >= 1 && rawLevel <= 3 ? rawLevel : 1;
+    const content = (node.content ?? [])
+      .map((child) => sanitizeNode(child, false))
+      .filter((child): child is TipTapNode => child !== null);
+    return content.length ? { type: 'heading', attrs: { level }, content } : { type: 'heading', attrs: { level } };
+  }
+
+  if (node.type === 'codeBlock') {
+    const lang = typeof node.attrs?.language === 'string' && /^[\w+.-]{1,40}$/.test(node.attrs.language)
+      ? node.attrs.language
+      : null;
+    const content = (node.content ?? [])
+      .map((child) => sanitizeNode(child, true))
+      .filter((child): child is TipTapNode => child !== null);
+    return content.length
+      ? { type: 'codeBlock', attrs: { language: lang }, content }
+      : { type: 'codeBlock', attrs: { language: lang } };
+  }
+
+  if (node.type === 'bulletList' || node.type === 'orderedList') {
+    const items = (node.content ?? [])
+      .map((child) => sanitizeNode(child, false))
+      .filter((child): child is TipTapNode => child !== null);
+    if (!items.length) return null;
+    if (node.type === 'orderedList') {
+      const start = typeof node.attrs?.start === 'number' && Number.isInteger(node.attrs.start) && node.attrs.start >= 1
+        ? node.attrs.start
+        : 1;
+      return { type: 'orderedList', attrs: { start }, content: items };
+    }
+    return { type: 'bulletList', content: items };
+  }
+
+  if (node.type === 'listItem') {
+    const children = (node.content ?? [])
+      .map((child) => sanitizeNode(child, false))
+      .filter((child): child is TipTapNode => child !== null && ALLOWED_BLOCK_TYPES.has(child.type));
+    if (!children.length) return { type: 'listItem', content: [{ type: 'paragraph' }] };
+    if (children[0].type !== 'paragraph') {
+      children.unshift({ type: 'paragraph' });
+    }
+    return { type: 'listItem', content: children };
+  }
+
+  if (node.type === 'blockquote') {
+    const children = (node.content ?? [])
+      .map((child) => sanitizeNode(child, false))
+      .filter((child): child is TipTapNode => child !== null && ALLOWED_BLOCK_TYPES.has(child.type));
+    return { type: 'blockquote', content: children.length ? children : [{ type: 'paragraph' }] };
+  }
+
+  if (node.type === 'table') {
+    const rows = (node.content ?? [])
+      .map((child) => sanitizeNode(child, false))
+      .filter((child): child is TipTapNode => child !== null && child.type === 'tableRow');
+    return rows.length ? { type: 'table', content: rows } : null;
+  }
+
+  if (node.type === 'tableRow') {
+    const cells = (node.content ?? [])
+      .map((child) => sanitizeNode(child, false))
+      .filter((child): child is TipTapNode => child !== null && (child.type === 'tableCell' || child.type === 'tableHeader'));
+    return cells.length ? { type: 'tableRow', content: cells } : null;
+  }
+
+  if (node.type === 'tableCell' || node.type === 'tableHeader') {
+    const children = (node.content ?? [])
+      .map((child) => sanitizeNode(child, false))
+      .filter((child): child is TipTapNode => child !== null && ALLOWED_BLOCK_TYPES.has(child.type));
+    const attrs: Record<string, unknown> = {};
+    if (typeof node.attrs?.colspan === 'number' && node.attrs.colspan >= 1) attrs.colspan = node.attrs.colspan;
+    if (typeof node.attrs?.rowspan === 'number' && node.attrs.rowspan >= 1) attrs.rowspan = node.attrs.rowspan;
+    return {
+      type: node.type,
+      ...(Object.keys(attrs).length ? { attrs } : {}),
+      content: children.length ? children : [{ type: 'paragraph' }],
+    };
+  }
+
+  return null;
+}
+
+function sanitizeTipTapDoc(doc: TipTapDoc): TipTapDoc {
+  const blocks = (doc.content ?? [])
+    .map((node) => sanitizeNode(node, false))
+    .filter((node): node is TipTapNode => node !== null && ALLOWED_BLOCK_TYPES.has(node.type));
+  return {
+    type: 'doc',
+    content: blocks.length ? blocks : [{ type: 'paragraph' }],
+  };
 }
 
 export default function KnowledgeEditor({
@@ -121,7 +279,7 @@ export default function KnowledgeEditor({
         return;
       }
 
-      const contentObj = editor.getJSON() as TipTapDoc;
+      const contentObj = sanitizeTipTapDoc(editor.getJSON() as TipTapDoc);
       const contentJson = JSON.stringify(contentObj);
       const activeVersion = overrideVersion ?? versionRef.current;
 

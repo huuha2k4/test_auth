@@ -84,6 +84,8 @@ test('Swagger hiển thị các endpoint local trong development', async (t) => 
   assert.ok(spec.data.paths['/api/knowledge/search'].get.security);
   assert.ok(spec.data.paths['/api/knowledge/folders/tree'].get.security);
   assert.ok(spec.data.paths['/api/knowledge/documents/{id}'].patch.security);
+  assert.ok(spec.data.paths['/api/profile'].patch.security);
+  assert.ok(spec.data.paths['/api/profile/avatar/confirm'].post.security);
   assert.ok(spec.data.paths['/api/auth/refresh'].post);
   assert.ok(spec.data.components.securitySchemes.bearer);
   assert.ok(spec.data.paths['/api/bookmarks/reorder'].patch.security);

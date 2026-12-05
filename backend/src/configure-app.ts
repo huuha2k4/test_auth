@@ -18,7 +18,14 @@ export async function configureApp(app: INestApplication) {
     origin: frontendOrigins(),
     credentials: true,
     methods: ['GET', 'POST', 'PATCH', 'DELETE'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key'],
+  });
+  const parseAiJson = json({ limit: '64kb', inflate: false });
+  app.use('/api/ai', (request: Request, response: Response, next: NextFunction) => {
+    parseAiJson(request, response, (error?: { status?: number }) => {
+      if (!error) return next();
+      next(error.status === 413 ? new PayloadTooLargeException() : new BadRequestException());
+    });
   });
   const parseKnowledgeJson = json({ limit: 1_114_112 });
   app.use('/api/knowledge', (request: Request, response: Response, next: NextFunction) => {

@@ -3,6 +3,7 @@ import { Transform } from 'class-transformer';
 import { IsEnum, IsNotEmpty, IsOptional, IsString, MaxLength, ValidateIf } from 'class-validator';
 
 export enum BookmarkCategory {
+  MY_WEBSITES = 'MY_WEBSITES',
   HOSTING = 'HOSTING',
   DATABASE = 'DATABASE',
   CLOUD = 'CLOUD',

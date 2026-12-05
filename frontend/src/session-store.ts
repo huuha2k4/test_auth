@@ -16,6 +16,7 @@ type AuthRequest = InternalAxiosRequestConfig & { sessionId?: string; sentToken?
 
 let snapshot: Snapshot = { session: null, restoring: true, restoreError: '', signingOut: false, logoutError: '' };
 let revision = 0;
+let userRevision = 0;
 let operationQueue: Promise<unknown> = Promise.resolve();
 let refreshFlight: { revision: number; promise: Promise<Session | null> } | undefined;
 const listeners = new Set<() => void>();
@@ -26,11 +27,20 @@ function update(values: Partial<Snapshot>) {
   listeners.forEach((callback) => callback());
 }
 
-function setAccess(data: Access) {
+function setAccess(data: Access, requestedUserRevision = userRevision) {
   const { expiresIn, ...credentials } = data;
   const session = { ...credentials, expiresAt: Date.now() + expiresIn * 1000 };
+  if (snapshot.session?.sessionId === session.sessionId && requestedUserRevision !== userRevision) {
+    session.user = snapshot.session.user;
+  }
   update({ session });
   return session;
+}
+
+export function updateSessionUser(sessionId: string, user: User) {
+  if (snapshot.signingOut || snapshot.session?.sessionId !== sessionId || snapshot.session.user.id !== user.id) return;
+  userRevision++;
+  update({ session: { ...snapshot.session, user } });
 }
 
 channel?.addEventListener('message', ({ data }) => {
@@ -64,8 +74,9 @@ function refresh() {
     for (let attempt = 0; ; attempt++) {
       if (revision !== currentRevision || snapshot.signingOut) return null;
       try {
+        const requestedUserRevision = userRevision;
         const { data } = await api.post<ResponseBody<Access>>('/auth/refresh');
-        return revision === currentRevision ? setAccess(data.data) : null;
+        return revision === currentRevision ? setAccess(data.data, requestedUserRevision) : null;
       } catch (error) {
         if (revision !== currentRevision) return null;
         const status = axios.isAxiosError(error) ? error.response?.status : undefined;

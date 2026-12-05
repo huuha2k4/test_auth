@@ -15,6 +15,8 @@ export interface User {
   email: string;
   createdAt: string;
   lastLoginAt: string | null;
+  avatarUrl: string | null;
+  hasAvatar: boolean;
 }
 
 export type ResponseBody<T> = { success: true; data: T };

@@ -129,12 +129,12 @@ export default function BookmarksPage() {
     <main className="bookmarks-page">
       <section
         className="bookmarks-hero"
-        aria-label="Website của tôi"
+        aria-label="Website hay dùng"
         style={{ backgroundImage: `url(${bookmarksBanner})` }}
       >
         <div className="bookmarks-hero-copy">
           <h1>
-            Website <span>của tôi</span>
+            Website <span>hay dùng</span>
             <Sparkles className="hero-sparkles" size={26} fill="#fbbf24" aria-hidden="true" />
           </h1>
           <p>Lưu trữ, quản lý và truy cập nhanh các website, công cụ bạn thường dùng.</p>

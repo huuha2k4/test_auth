@@ -94,7 +94,7 @@ export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const returnTo: unknown = location.state?.returnTo;
-  const destination = typeof returnTo === 'string' && /^\/(?:dashboard|bookmarks)\/?(?:[?#]|$)/.test(returnTo)
+  const destination = typeof returnTo === 'string' && /^\/(?:dashboard|bookmarks|profile)\/?(?:[?#]|$)/.test(returnTo)
     ? returnTo
     : '/dashboard';
   const [formError, setFormError] = useState('');
