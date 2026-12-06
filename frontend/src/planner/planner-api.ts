@@ -117,7 +117,7 @@ export interface DailyPlan {
 export interface TodayResponse {
   date: string;
   tasks: PlannerTask[];
-  overdue: PlannerTask[];
+  overdue?: PlannerTask[];
   dailyPlan: DailyPlan | null;
   progress: ProgressSummary;
 }
@@ -274,8 +274,21 @@ export async function createTask(payload: CreateTaskPayload, timezone = getBrows
 }
 
 export async function getTaskDetail(id: string, signal?: AbortSignal): Promise<PlannerTaskDetail> {
-  const { data } = await authenticatedApi.get<ResponseBody<PlannerTaskDetail>>(`/planner/tasks/${id}`, { signal });
-  return data.data;
+  const [taskRes, subtasks, allReminders] = await Promise.all([
+    authenticatedApi.get<ResponseBody<PlannerTask>>(`/planner/tasks/${id}`, { signal }),
+    listSubtasks(id, signal).catch(() => [] as Subtask[]),
+    listReminders(signal).catch(() => [] as Reminder[]),
+  ]);
+  const task = taskRes.data.data;
+  const recurrence = task.recurrenceId
+    ? await getRecurrence(task.recurrenceId, signal).catch(() => null)
+    : null;
+  return {
+    ...task,
+    subtasks: Array.isArray(subtasks) ? subtasks : [],
+    recurrence,
+    reminders: Array.isArray(allReminders) ? allReminders.filter((r) => r.taskId === id) : [],
+  };
 }
 
 export async function updateTask(id: string, payload: UpdateTaskPayload): Promise<PlannerTask> {

@@ -6,11 +6,12 @@ import {
   Clock,
   Copy,
   Edit3,
+  MoreVertical,
   Plus,
   Target,
   Trash2,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { DayResponse, PlannerTask } from './planner-api';
 import {
   CategoryIcon,
@@ -76,6 +77,26 @@ export function PlannerDayView({
   const [savingPlan, setSavingPlan] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [showCompleted, setShowCompleted] = useState(true);
   const [showCancelled, setShowCancelled] = useState(false);
+  const [openMenuTaskId, setOpenMenuTaskId] = useState<string | null>(null);
+  const menuContainerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!openMenuTaskId) return;
+    function handleOutside(event: PointerEvent) {
+      if (menuContainerRef.current && !menuContainerRef.current.contains(event.target as Node)) {
+        setOpenMenuTaskId(null);
+      }
+    }
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') setOpenMenuTaskId(null);
+    }
+    window.addEventListener('pointerdown', handleOutside);
+    window.addEventListener('keydown', handleEscape);
+    return () => {
+      window.removeEventListener('pointerdown', handleOutside);
+      window.removeEventListener('keydown', handleEscape);
+    };
+  }, [openMenuTaskId]);
 
   useEffect(() => {
     setMainFocus(data?.dailyPlan?.mainFocus ?? '');
@@ -197,65 +218,96 @@ export function PlannerDayView({
           </div>
         </div>
 
-        <div className="planner-task-actions" onClick={(e) => e.stopPropagation()}>
-          {allowReorder && (
-            <>
+        <div
+          className="planner-task-menu-wrap"
+          ref={openMenuTaskId === task.id ? menuContainerRef : undefined}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            className="planner-icon-btn"
+            aria-label={`Tùy chọn cho ${task.title}`}
+            aria-expanded={openMenuTaskId === task.id}
+            onClick={() => setOpenMenuTaskId((prev) => (prev === task.id ? null : task.id))}
+          >
+            <MoreVertical size={16} />
+          </button>
+
+          {openMenuTaskId === task.id && (
+            <div className="planner-task-dropdown" role="menu">
+              {allowReorder && (
+                <>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setOpenMenuTaskId(null);
+                      moveWithinDay(task.id, -1);
+                    }}
+                  >
+                    <ArrowUp size={14} />
+                    <span>Đưa lên</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setOpenMenuTaskId(null);
+                      moveWithinDay(task.id, 1);
+                    }}
+                  >
+                    <ArrowDown size={14} />
+                    <span>Đưa xuống</span>
+                  </button>
+                </>
+              )}
               <button
                 type="button"
-                className="planner-icon-btn"
-                title="Đưa lên"
-                aria-label="Đưa công việc lên"
-                onClick={() => moveWithinDay(task.id, -1)}
+                role="menuitem"
+                onClick={() => {
+                  setOpenMenuTaskId(null);
+                  onMoveTask(task, addDays(date, 1));
+                }}
               >
-                <ArrowUp size={14} />
+                <ArrowRight size={14} />
+                <span>Chuyển sang ngày mai</span>
               </button>
               <button
                 type="button"
-                className="planner-icon-btn"
-                title="Đưa xuống"
-                aria-label="Đưa công việc xuống"
-                onClick={() => moveWithinDay(task.id, 1)}
+                role="menuitem"
+                onClick={() => {
+                  setOpenMenuTaskId(null);
+                  onDuplicateTask(task);
+                }}
               >
-                <ArrowDown size={14} />
+                <Copy size={14} />
+                <span>Nhân bản</span>
               </button>
-            </>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpenMenuTaskId(null);
+                  onEditTask(task);
+                }}
+              >
+                <Edit3 size={14} />
+                <span>Chỉnh sửa</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className="is-danger"
+                onClick={() => {
+                  setOpenMenuTaskId(null);
+                  onDeleteTask(task);
+                }}
+              >
+                <Trash2 size={14} />
+                <span>Xóa công việc</span>
+              </button>
+            </div>
           )}
-          <button
-            type="button"
-            className="planner-icon-btn"
-            title="Chuyển sang ngày mai"
-            aria-label="Chuyển sang ngày mai"
-            onClick={() => onMoveTask(task, addDays(date, 1))}
-          >
-            <ArrowRight size={14} />
-          </button>
-          <button
-            type="button"
-            className="planner-icon-btn"
-            title="Nhân bản"
-            aria-label="Nhân bản công việc"
-            onClick={() => onDuplicateTask(task)}
-          >
-            <Copy size={14} />
-          </button>
-          <button
-            type="button"
-            className="planner-icon-btn"
-            title="Chỉnh sửa"
-            aria-label="Chỉnh sửa công việc"
-            onClick={() => onEditTask(task)}
-          >
-            <Edit3 size={14} />
-          </button>
-          <button
-            type="button"
-            className="planner-icon-btn is-danger"
-            title="Xóa"
-            aria-label="Xóa công việc"
-            onClick={() => onDeleteTask(task)}
-          >
-            <Trash2 size={14} />
-          </button>
         </div>
       </div>
     );

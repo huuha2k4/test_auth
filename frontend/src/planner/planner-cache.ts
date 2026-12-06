@@ -155,7 +155,12 @@ export async function loadCategoriesCached(force = false): Promise<PlannerCatego
   return fetchDeduped('categories', () => listCategories(), force);
 }
 
-function patchTaskInList(tasks: PlannerTask[], taskId: string, updater: (task: PlannerTask) => PlannerTask): PlannerTask[] {
+function patchTaskInList(
+  tasks: PlannerTask[] | undefined,
+  taskId: string,
+  updater: (task: PlannerTask) => PlannerTask,
+): PlannerTask[] {
+  if (!Array.isArray(tasks)) return [];
   let changed = false;
   const next = tasks.map((item) => {
     if (item.id !== taskId) return item;
@@ -176,14 +181,16 @@ function applyOptimisticTaskStatus(taskId: string, status: TaskStatus): Array<{ 
   for (const [key, entry] of cache.entries()) {
     if (key === 'today') {
       const todayData = entry.data as TodayResponse;
-      const nextTasks = patchTaskInList(todayData.tasks, taskId, updater);
-      const nextOverdue = patchTaskInList(todayData.overdue, taskId, updater);
-      if (nextTasks !== todayData.tasks || nextOverdue !== todayData.overdue) {
+      const prevTasks = Array.isArray(todayData.tasks) ? todayData.tasks : [];
+      const prevOverdue = Array.isArray(todayData.overdue) ? todayData.overdue : [];
+      const nextTasks = patchTaskInList(prevTasks, taskId, updater);
+      const nextOverdue = Array.isArray(todayData.overdue) ? patchTaskInList(prevOverdue, taskId, updater) : undefined;
+      if (nextTasks !== prevTasks || (nextOverdue !== undefined && nextOverdue !== prevOverdue)) {
         snapshots.push({ key, prev: { ...entry } });
         entry.data = {
           ...todayData,
           tasks: nextTasks,
-          overdue: nextOverdue,
+          ...(nextOverdue !== undefined ? { overdue: nextOverdue } : {}),
           progress: computeProgress(nextTasks),
         };
       }

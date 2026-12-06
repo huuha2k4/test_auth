@@ -268,7 +268,7 @@ export function PlannerTaskModal({
             </div>
           </div>
 
-          <div className="planner-form-grid-2">
+          <div className={mode === 'edit' ? 'planner-form-grid-2' : undefined}>
             <div className="planner-field">
               <label htmlFor="task-modal-category">Danh mục</label>
               <select

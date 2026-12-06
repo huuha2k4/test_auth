@@ -488,7 +488,7 @@ export function Dashboard({ session }: { session: Session }) {
                 <p className="muted" style={{ fontSize: '0.86rem' }}>
                   Đang tải việc hôm nay…
                 </p>
-              ) : (todayPlan?.tasks.length ?? 0) === 0 && (todayPlan?.overdue.length ?? 0) === 0 ? (
+              ) : (todayPlan?.tasks?.length ?? 0) === 0 && (todayPlan?.overdue?.length ?? 0) === 0 ? (
                 <p className="muted" style={{ fontSize: '0.86rem' }}>
                   Chưa có việc nào cho hôm nay.
                 </p>

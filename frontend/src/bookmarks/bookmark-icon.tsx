@@ -23,6 +23,8 @@ export function websiteUrl(input: string, allowMissingScheme = false): URL | nul
   }
 }
 
+const failedSources = new Set<string>();
+
 export function BookmarkIcon({ url, iconUrl }: { url?: URL | null; iconUrl?: string | null }) {
   const custom = iconUrl && websiteUrl(iconUrl)?.href;
   const tabIcon = url && tabIcons.get(url.hostname);
@@ -34,11 +36,14 @@ export function BookmarkIcon({ url, iconUrl }: { url?: URL | null; iconUrl?: str
 }
 
 function BookmarkIconImage({ sources }: { sources: string[] }) {
-  const [sourceIndex, setSourceIndex] = useState(0);
-  const source = sources[sourceIndex];
+  const [, setVersion] = useState(0);
+  const source = sources.find((s) => !failedSources.has(s));
 
   return <span className={source === nodarooIcon ? 'bookmark-icon bookmark-icon-on-dark' : 'bookmark-icon'} aria-hidden="true">
     {source ? <img key={source} src={source} alt="" loading="lazy" referrerPolicy="no-referrer"
-      onError={() => setSourceIndex(sourceIndex + 1)} /> : <Globe size={20} />}
+      onError={() => {
+        failedSources.add(source);
+        setVersion((v) => v + 1);
+      }} /> : <Globe size={20} />}
   </span>;
 }
