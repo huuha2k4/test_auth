@@ -3,6 +3,7 @@ import { Check, Copy } from 'lucide-react';
 import { isValidElement, memo, useState } from 'react';
 import type { ReactNode } from 'react';
 import ReactMarkdown from 'react-markdown';
+import { Link } from 'react-router-dom';
 import rehypeHighlight from 'rehype-highlight';
 import rehypeKatex from 'rehype-katex';
 import remarkGfm from 'remark-gfm';
@@ -64,6 +65,9 @@ const AiMarkdown = memo(function AiMarkdown({ content }: { content: string }) {
         components={{
           a({ href, children }) {
             if (!href) return <span>{children}</span>;
+            if (/^\/(?!\/)/.test(href)) {
+              return <Link to={href}>{children}</Link>;
+            }
             const external = /^https?:\/\//i.test(href);
             return (
               <a

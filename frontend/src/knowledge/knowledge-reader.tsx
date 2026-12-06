@@ -1,6 +1,7 @@
 import { Check, Copy, List, WrapText } from 'lucide-react';
 import { Fragment, useState } from 'react';
 import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import type { TipTapDoc, TipTapMark, TipTapNode } from './knowledge-api';
 
 export type TocHeading = {
@@ -74,6 +75,13 @@ function renderTextWithMarks(text: string, marks: TipTapMark[] | undefined, key:
       case 'link': {
         const href = mark.attrs?.href;
         if (!isSafeHref(href)) return acc;
+        if (/^\/(?!\/)/.test(href)) {
+          return (
+            <Link key={markKey} to={href}>
+              {acc}
+            </Link>
+          );
+        }
         const external = /^https?:\/\//i.test(href);
         return (
           <a

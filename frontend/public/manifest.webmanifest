@@ -1,0 +1,25 @@
+{
+  "id": "/",
+  "name": "HaHome",
+  "short_name": "HaHome",
+  "description": "Không gian số cá nhân HaHome.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#1d63ed",
+  "icons": [
+    {
+      "src": "/hahome-icon.png",
+      "sizes": "64x64",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/hahome-mark.png",
+      "sizes": "384x384",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
