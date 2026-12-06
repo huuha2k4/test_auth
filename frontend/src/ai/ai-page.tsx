@@ -2,8 +2,12 @@ import {
   AlertCircle,
   ArrowDown,
   ArrowUp,
+  BookOpen,
+  CalendarDays,
+  Code2,
   History,
   ImagePlus,
+  Lightbulb,
   LoaderCircle,
   PanelLeftOpen,
   Paperclip,
@@ -45,10 +49,30 @@ import {
 import './ai.css';
 
 const SUGGESTED_PROMPTS = [
-  'Giải thích một đoạn code.',
-  'Tìm hiểu kiến thức mới.',
-  'Lên kế hoạch học tập.',
-  'Giúp tôi giải quyết một vấn đề.',
+  {
+    icon: Code2,
+    title: 'Giải thích đoạn code',
+    subtitle: 'Phân tích logic và gợi ý tối ưu',
+    prompt: 'Hãy giải thích chi tiết đoạn code sau và gợi ý cách tối ưu nếu có:',
+  },
+  {
+    icon: BookOpen,
+    title: 'Tìm hiểu kiến thức mới',
+    subtitle: 'Tóm tắt dễ hiểu kèm ví dụ thực tế',
+    prompt: 'Hãy giải thích ngắn gọn, dễ hiểu kèm ví dụ thực tế về chủ đề:',
+  },
+  {
+    icon: CalendarDays,
+    title: 'Lên kế hoạch học tập',
+    subtitle: 'Chia lộ trình rõ ràng theo từng bước',
+    prompt: 'Hãy giúp tôi lập kế hoạch học tập chi tiết theo từng tuần cho mục tiêu:',
+  },
+  {
+    icon: Lightbulb,
+    title: 'Giải quyết vấn đề',
+    subtitle: 'Tìm nguyên nhân và hướng xử lý',
+    prompt: 'Tôi đang gặp vấn đề sau, hãy phân tích nguyên nhân và đề xuất cách xử lý:',
+  },
 ];
 
 const mobileQuery = window.matchMedia('(max-width: 900px)');
@@ -973,19 +997,28 @@ export default function AiPage() {
               <h2>Hôm nay bạn muốn hỏi gì?</h2>
               <p>Trò chuyện, phân tích hình ảnh, học tập và khám phá cùng trợ lý AI.</p>
               <div className="ai-prompt-chips">
-                {SUGGESTED_PROMPTS.map((item) => (
-                  <button
-                    key={item}
-                    type="button"
-                    className="ai-prompt-chip"
-                    onClick={() => {
-                      setPrompt(item);
-                      textareaRef.current?.focus();
-                    }}
-                  >
-                    {item}
-                  </button>
-                ))}
+                {SUGGESTED_PROMPTS.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <button
+                      key={item.title}
+                      type="button"
+                      className="ai-prompt-chip"
+                      onClick={() => {
+                        setPrompt(item.prompt);
+                        textareaRef.current?.focus();
+                      }}
+                    >
+                      <span className="ai-prompt-chip-icon" aria-hidden="true">
+                        <Icon size={17} />
+                      </span>
+                      <span className="ai-prompt-chip-text">
+                        <strong>{item.title}</strong>
+                        <small>{item.subtitle}</small>
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           ) : msgLoading ? (

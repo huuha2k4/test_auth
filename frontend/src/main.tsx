@@ -12,6 +12,7 @@ const KnowledgePage = lazy(() => import('./knowledge/knowledge-page'));
 const KnowledgeDocumentPage = lazy(() => import('./knowledge/knowledge-document-page'));
 const ProfilePage = lazy(() => import('./profile/profile-page'));
 const AiPage = lazy(() => import('./ai/ai-page'));
+const PlannerPage = lazy(() => import('./planner/planner-page'));
 
 function DashboardRoute() {
   return <Dashboard session={useAppSession()} />;
@@ -52,6 +53,11 @@ function App() {
         <Route path="/ai" element={
           <Suspense fallback={<main className="ai-loading-shell" role="status">Đang tải Trợ lý AI…</main>}>
             <AiPage />
+          </Suspense>
+        } />
+        <Route path="/planner" element={
+          <Suspense fallback={<main className="planner-page" role="status">Đang tải Kế hoạch cá nhân…</main>}>
+            <PlannerPage />
           </Suspense>
         } />
         <Route path="/ai/:conversationId" element={

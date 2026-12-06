@@ -49,8 +49,7 @@ export default function ProfilePage() {
     setFeedback({ text, error: false });
   }
 
-  return <main className="profile-page">
-    <h1>Thông tin cá nhân</h1>
+  return <main className="profile-page" aria-label="Thông tin cá nhân">
     {feedback && <p className={`notice ${feedback.error ? 'notice-error' : 'notice-success'}`} role={feedback.error ? 'alert' : 'status'}>{feedback.text}</p>}
     <section className="profile-card panel" aria-labelledby="avatar-heading">
       <div className="profile-avatar-row">

@@ -1,8 +1,9 @@
 .profile-page {
   width: min(100%, 46rem);
   margin-inline: auto;
+  padding: clamp(1.25rem, 3vw, 2rem) clamp(1rem, 3vw, 1.5rem) 2.5rem;
   display: grid;
-  gap: 1rem;
+  gap: 1.15rem;
 }
 
 .profile-page h1, .profile-card h2, .avatar-crop-dialog h2 {

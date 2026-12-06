@@ -17,7 +17,7 @@ export async function configureApp(app: INestApplication) {
   app.enableCors({
     origin: frontendOrigins(),
     credentials: true,
-    methods: ['GET', 'POST', 'PATCH', 'DELETE'],
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
     allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key'],
   });
   const parseAiJson = json({ limit: '64kb', inflate: false });
@@ -32,6 +32,14 @@ export async function configureApp(app: INestApplication) {
     parseKnowledgeJson(request, response, (error?: { status?: number }) => {
       if (!error) return next(validKnowledgeRequestDepth(request.body) ? undefined : new BadRequestException());
       next(error.status === 413 ? new PayloadTooLargeException() : new BadRequestException());
+    });
+  });
+  const parsePlannerJson = json({ limit: '64kb', inflate: false });
+  app.use('/api/planner', (request: Request, response: Response, next: NextFunction) => {
+    parsePlannerJson(request, response, (error?: { status?: number }) => {
+      if (error) return next(error.status === 413 ? new PayloadTooLargeException() : new BadRequestException());
+      if (Array.isArray(request.body)) return next(new BadRequestException());
+      next();
     });
   });
   app.useGlobalPipes(new ValidationPipe({

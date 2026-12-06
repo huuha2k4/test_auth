@@ -5,6 +5,7 @@ import { HealthController } from './common/health.controller';
 import { PrismaModule } from './prisma/prisma.module';
 import { KnowledgeModule } from './knowledge/knowledge.module';
 import { AiModule } from './ai/ai.module';
+import { PlannerModule } from './planner/planner.module';
 
-@Module({ imports: [PrismaModule, AuthModule, BookmarksModule, KnowledgeModule, AiModule], controllers: [HealthController] })
+@Module({ imports: [PrismaModule, AuthModule, BookmarksModule, KnowledgeModule, AiModule, PlannerModule], controllers: [HealthController] })
 export class AppModule {}

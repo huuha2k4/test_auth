@@ -17,16 +17,27 @@ import {
   Star,
   Trash2,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
 import { checkHealth, errorMessage, profile } from './api';
 import type { Health } from './api';
 import { BookmarkIcon, websiteUrl } from './bookmarks/bookmark-icon';
 import { listBookmarks } from './bookmarks/bookmarks-api';
 import type { Bookmark } from './bookmarks/bookmarks-api';
+import { createTask, deleteTask } from './planner/planner-api';
+import type { PlannerTask, TodayResponse } from './planner/planner-api';
+import {
+  ensurePlannerCacheScope,
+  getPlannerVersion,
+  invalidatePlannerForDates,
+  loadTodayPlanCached,
+  optimisticUpdateTaskStatus,
+  subscribePlannerCache,
+} from './planner/planner-cache';
+import { todayIsoDate } from './planner/planner-utils';
 import type { Session } from './session';
 
-type TodoItem = {
+type LegacyTodoItem = {
   id: string;
   text: string;
   done: boolean;
@@ -41,11 +52,28 @@ const dateFormat = new Intl.DateTimeFormat('vi-VN', {
 });
 const loginTimeFormat = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short' });
 
-const DEFAULT_TODOS: TodoItem[] = [
-  { id: '1', text: 'Hoàn thiện giao diện HaHome', done: true },
-  { id: '2', text: 'Kiểm tra kết nối API', done: false },
-  { id: '3', text: 'Sắp xếp website hay dùng', done: false },
-];
+const DEFAULT_LEGACY_TEXTS = new Map<string, string>([
+  ['1', 'Hoàn thiện giao diện HaHome'],
+  ['2', 'Kiểm tra kết nối API'],
+  ['3', 'Sắp xếp website hay dùng'],
+]);
+
+function readCustomLegacyTodos(todoKey: string, migratedKey: string): LegacyTodoItem[] {
+  try {
+    if (localStorage.getItem(migratedKey)) return [];
+    const raw = localStorage.getItem(todoKey);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as LegacyTodoItem[];
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((item) => {
+      if (!item || typeof item.text !== 'string' || !item.text.trim()) return false;
+      const defaultText = DEFAULT_LEGACY_TEXTS.get(item.id);
+      return !(defaultText && defaultText === item.text.trim());
+    });
+  } catch {
+    return [];
+  }
+}
 
 function getGreeting(hour: number) {
   if (hour < 12) return 'Chào buổi sáng';
@@ -90,20 +118,41 @@ export function Dashboard({ session }: { session: Session }) {
 
   const noteKey = `hahome-note-${user.id}`;
   const todoKey = `hahome-todos-${user.id}`;
+  const migratedKey = `hahome-todos-migrated-${user.id}`;
+
+  ensurePlannerCacheScope(session.user.id);
+  const plannerVersion = useSyncExternalStore(subscribePlannerCache, getPlannerVersion, getPlannerVersion);
 
   const [note, setNote] = useState(() => localStorage.getItem(noteKey) ?? '');
   const [noteSaved, setNoteSaved] = useState(false);
 
-  const [todos, setTodos] = useState<TodoItem[]>(() => {
-    try {
-      const raw = localStorage.getItem(todoKey);
-      return raw ? (JSON.parse(raw) as TodoItem[]) : DEFAULT_TODOS;
-    } catch {
-      return DEFAULT_TODOS;
-    }
-  });
+  const [todayPlan, setTodayPlan] = useState<TodayResponse | null>(null);
+  const [todoLoading, setTodoLoading] = useState(false);
+  const [todoError, setTodoError] = useState('');
   const [addingTodo, setAddingTodo] = useState(false);
   const [newTodoText, setNewTodoText] = useState('');
+  const [creatingTodo, setCreatingTodo] = useState(false);
+  const [legacyTodos, setLegacyTodos] = useState<LegacyTodoItem[]>(() =>
+    readCustomLegacyTodos(todoKey, migratedKey),
+  );
+  const [importingLegacy, setImportingLegacy] = useState(false);
+
+  const refreshTodayTodos = useCallback(async (force = false) => {
+    setTodoLoading(true);
+    setTodoError('');
+    try {
+      const data = await loadTodayPlanCached(force);
+      setTodayPlan(data);
+    } catch (error) {
+      setTodoError(errorMessage(error));
+    } finally {
+      setTodoLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshTodayTodos(false);
+  }, [refreshTodayTodos, plannerVersion]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 15_000);
@@ -155,17 +204,72 @@ export function Dashboard({ session }: { session: Session }) {
     window.setTimeout(() => setNoteSaved(false), 1800);
   }
 
-  function updateTodos(next: TodoItem[]) {
-    setTodos(next);
-    localStorage.setItem(todoKey, JSON.stringify(next));
+  async function addTodo() {
+    const text = newTodoText.trim();
+    if (!text || creatingTodo) return;
+    setCreatingTodo(true);
+    setTodoError('');
+    const targetDate = todayPlan?.date ?? todayIsoDate();
+    try {
+      await createTask({ title: text, plannedDate: targetDate });
+      setNewTodoText('');
+      setAddingTodo(false);
+      invalidatePlannerForDates([targetDate], true);
+    } catch (error) {
+      setTodoError(errorMessage(error));
+    } finally {
+      setCreatingTodo(false);
+    }
   }
 
-  function addTodo() {
-    const text = newTodoText.trim();
-    if (!text) return;
-    updateTodos([...todos, { id: String(Date.now()), text, done: false }]);
-    setNewTodoText('');
-    setAddingTodo(false);
+  async function toggleTodoTask(task: PlannerTask) {
+    if (task.status === 'CANCELLED') return;
+    setTodoError('');
+    const nextStatus = task.status === 'DONE' ? 'TODO' : 'DONE';
+    try {
+      await optimisticUpdateTaskStatus(task.id, nextStatus, task.plannedDate);
+    } catch (error) {
+      setTodoError(errorMessage(error));
+    }
+  }
+
+  async function removeTodoTask(task: PlannerTask) {
+    setTodoError('');
+    try {
+      await deleteTask(task.id);
+      invalidatePlannerForDates([task.plannedDate], true);
+    } catch (error) {
+      setTodoError(errorMessage(error));
+    }
+  }
+
+  async function importLegacyTodos() {
+    if (legacyTodos.length === 0 || importingLegacy) return;
+    setImportingLegacy(true);
+    setTodoError('');
+    const targetDate = todayPlan?.date ?? todayIsoDate();
+    try {
+      for (const item of legacyTodos) {
+        await createTask({
+          title: item.text.trim(),
+          plannedDate: targetDate,
+          status: item.done ? 'DONE' : 'TODO',
+        });
+      }
+      localStorage.removeItem(todoKey);
+      localStorage.setItem(migratedKey, '1');
+      setLegacyTodos([]);
+      invalidatePlannerForDates([targetDate], true);
+    } catch (error) {
+      setTodoError(errorMessage(error));
+    } finally {
+      setImportingLegacy(false);
+    }
+  }
+
+  function dismissLegacyTodos() {
+    localStorage.setItem(migratedKey, 'dismissed');
+    setLegacyTodos([]);
   }
 
   const checking = !apiHealth || !dbHealth;
@@ -350,52 +454,95 @@ export function Dashboard({ session }: { session: Session }) {
                   <CheckSquare size={17} />
                   <span>Việc cần làm</span>
                 </h2>
+                <Link className="hahome-pill-action" to="/planner">
+                  <span>Xem tất cả</span>
+                  <ArrowRight size={14} />
+                </Link>
               </div>
 
-              <ul className="hahome-todo-list">
-                {todos.map((item) => (
-                  <li key={item.id} className={item.done ? 'is-done' : undefined}>
-                    <label>
-                      <input
-                        type="checkbox"
-                        checked={item.done}
-                        onChange={() =>
-                          updateTodos(
-                            todos.map((t) => (t.id === item.id ? { ...t, done: !t.done } : t)),
-                          )
-                        }
-                      />
-                      <span>{item.text}</span>
-                    </label>
-                    <button
-                      type="button"
-                      className="todo-delete"
-                      aria-label={`Xóa ${item.text}`}
-                      onClick={() => updateTodos(todos.filter((t) => t.id !== item.id))}
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              {legacyTodos.length > 0 && (
+                <div className="notice" style={{ marginBottom: 10, fontSize: '0.82rem' }}>
+                  <span>Tìm thấy {legacyTodos.length} việc cũ trên trình duyệt. </span>
+                  <button
+                    type="button"
+                    className="link-btn"
+                    disabled={importingLegacy}
+                    onClick={() => void importLegacyTodos()}
+                  >
+                    {importingLegacy ? 'Đang nhập…' : 'Nhập vào Kế hoạch'}
+                  </button>
+                  {' · '}
+                  <button type="button" className="link-btn" onClick={dismissLegacyTodos}>
+                    Bỏ qua
+                  </button>
+                </div>
+              )}
+
+              {todoError && (
+                <p className="notice notice-error" role="alert" style={{ marginBottom: 10 }}>
+                  {todoError}
+                </p>
+              )}
+
+              {todoLoading && !todayPlan ? (
+                <p className="muted" style={{ fontSize: '0.86rem' }}>
+                  Đang tải việc hôm nay…
+                </p>
+              ) : (todayPlan?.tasks.length ?? 0) === 0 && (todayPlan?.overdue.length ?? 0) === 0 ? (
+                <p className="muted" style={{ fontSize: '0.86rem' }}>
+                  Chưa có việc nào cho hôm nay.
+                </p>
+              ) : (
+                <ul className="hahome-todo-list">
+                  {[...(todayPlan?.overdue ?? []), ...(todayPlan?.tasks ?? [])].slice(0, 8).map((task) => {
+                    const isDone = task.status === 'DONE';
+                    return (
+                      <li key={task.id} className={isDone ? 'is-done' : undefined}>
+                        <label>
+                          <input
+                            type="checkbox"
+                            checked={isDone}
+                            disabled={task.status === 'CANCELLED'}
+                            onChange={() => void toggleTodoTask(task)}
+                          />
+                          <span>
+                            {task.title}
+                            {task.overdue ? ' (Quá hạn)' : ''}
+                          </span>
+                        </label>
+                        <button
+                          type="button"
+                          className="todo-delete"
+                          aria-label={`Xóa ${task.title}`}
+                          onClick={() => void removeTodoTask(task)}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
 
               {addingTodo ? (
                 <form
                   className="todo-add-form"
                   onSubmit={(event) => {
                     event.preventDefault();
-                    addTodo();
+                    void addTodo();
                   }}
                 >
                   <input
                     type="text"
+                    maxLength={255}
                     placeholder="Nhập việc cần làm..."
                     value={newTodoText}
                     onChange={(event) => setNewTodoText(event.target.value)}
+                    disabled={creatingTodo}
                     autoFocus
                   />
-                  <button type="submit" className="hahome-save-btn">
-                    Thêm
+                  <button type="submit" className="hahome-save-btn" disabled={creatingTodo || !newTodoText.trim()}>
+                    {creatingTodo ? 'Đang thêm…' : 'Thêm'}
                   </button>
                 </form>
               ) : (

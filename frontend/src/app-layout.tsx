@@ -1,6 +1,7 @@
 import {
   Bell,
   BookOpen,
+  CalendarDays,
   ChevronDown,
   LayoutGrid,
   House,
@@ -15,6 +16,7 @@ import {
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { NavLink, Navigate, Outlet, useLocation, useNavigate, useOutletContext } from 'react-router-dom';
 import { Brand, ThemeToggle } from './components';
+import { ensurePlannerCacheScope } from './planner/planner-cache';
 import { AccountAvatar } from './profile/account-avatar';
 import { useSession } from './session';
 import type { Session } from './session';
@@ -43,6 +45,10 @@ function SidebarContent({
         <NavLink to="/dashboard" title="Trang chủ" onClick={onNavigate}>
           <House size={19} />
           <span>Trang chủ</span>
+        </NavLink>
+        <NavLink to="/planner" title="Kế hoạch" onClick={onNavigate}>
+          <CalendarDays size={19} />
+          <span>Kế hoạch</span>
         </NavLink>
         <NavLink to="/bookmarks" title="Website hay dùng" onClick={onNavigate}>
           <LayoutGrid size={19} />
@@ -90,6 +96,7 @@ function SidebarContent({
 }
 
 function getPageTitle(pathname: string) {
+  if (pathname.startsWith('/planner')) return 'Kế hoạch cá nhân';
   if (pathname.startsWith('/bookmarks')) return 'Website hay dùng';
   if (pathname.startsWith('/knowledge')) return 'Kho kiến thức';
   if (pathname.startsWith('/ai')) return 'Trợ lý AI';
@@ -107,6 +114,8 @@ export function AppLayout() {
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const drawer = useRef<HTMLDialogElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
+
+  ensurePlannerCacheScope(session?.user.id);
 
   useEffect(() => {
     const dialog = drawer.current;
