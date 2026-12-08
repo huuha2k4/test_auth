@@ -1040,27 +1040,6 @@ button:disabled {
   box-shadow: 0 10px 20px -14px rgba(15, 23, 42, 0.22);
 }
 
-.hahome-shortcut-card.is-add {
-  border-style: dashed;
-  color: var(--muted);
-}
-
-.shortcut-badge {
-  display: grid;
-  place-items: center;
-  width: 2.55rem;
-  height: 2.55rem;
-  border-radius: 0.75rem;
-}
-
-.shortcut-badge.is-dark { background: #eef2f6; color: #0f172a; }
-.shortcut-badge.is-slate { background: #f1f5f9; color: #334155; }
-.shortcut-badge.is-green { background: #dcfce7; color: #15803d; }
-.shortcut-badge.is-red { background: #fee2e2; color: #dc2626; }
-.shortcut-badge.is-crimson { background: #ffe4e6; color: #e11d48; }
-.shortcut-badge.is-orange { background: #ffedd5; color: #ea580c; }
-.shortcut-badge.is-neutral { background: var(--surface-secondary); color: var(--muted); }
-
 .hahome-widgets {
   display: grid;
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);

@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { NavLink, Navigate, Outlet, useLocation, useNavigate, useOutletContext } from 'react-router-dom';
+import { FloatingAiChat } from './ai/floating-ai-chat';
 import { Brand, ThemeToggle } from './components';
 import { ensurePlannerCacheScope } from './planner/planner-cache';
 import { AccountAvatar } from './profile/account-avatar';
@@ -295,6 +296,10 @@ export function AppLayout() {
           <Outlet key={session.sessionId} context={session} />
         </div>
       </div>
+      <FloatingAiChat
+        key={session.sessionId}
+        onAiPage={location.pathname === '/ai' || location.pathname.startsWith('/ai/')}
+      />
     </div>
   );
 }

@@ -1,0 +1,139 @@
+.floating-ai-trigger,
+.floating-ai-panel {
+  --floating-ai-edge: 1.25rem;
+  --floating-ai-right: max(var(--floating-ai-edge), env(safe-area-inset-right));
+  --floating-ai-bottom: max(var(--floating-ai-edge), env(safe-area-inset-bottom));
+  --floating-ai-trigger-size: 3.5rem;
+  position: fixed;
+  right: var(--floating-ai-right);
+}
+
+.floating-ai-trigger {
+  bottom: var(--floating-ai-bottom);
+  z-index: 42;
+  display: grid;
+  place-items: center;
+  width: var(--floating-ai-trigger-size);
+  height: var(--floating-ai-trigger-size);
+  padding: 0;
+  border: 1px solid color-mix(in srgb, white 26%, transparent);
+  border-radius: 50%;
+  color: white;
+  background: var(--brand);
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--brand) 36%, transparent);
+  cursor: pointer;
+}
+
+.floating-ai-trigger:hover,
+.floating-ai-trigger[aria-expanded="true"] {
+  background: var(--brand-hover);
+}
+
+.floating-ai-panel {
+  --floating-ai-panel-bottom: calc(var(--floating-ai-bottom) + var(--floating-ai-trigger-size) + 0.65rem);
+  bottom: var(--floating-ai-panel-bottom);
+  z-index: 43;
+  display: flex;
+  flex-direction: column;
+  width: min(27rem, calc(100vw - var(--floating-ai-right) - max(var(--floating-ai-edge), env(safe-area-inset-left))));
+  height: min(37rem, calc(100dvh - var(--floating-ai-panel-bottom) - max(var(--floating-ai-edge), env(safe-area-inset-top))));
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 1.15rem;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 16px 48px rgb(5 15 35 / 24%);
+}
+
+.floating-ai-panel[hidden] {
+  display: none;
+}
+
+.floating-ai-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.floating-ai-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: var(--brand-soft);
+  color: var(--brand-text);
+}
+
+.floating-ai-header h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.floating-ai-panel .ai-workspace {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+
+.floating-ai-panel .ai-drawer-backdrop,
+.floating-ai-panel .ai-sidebar.is-drawer {
+  position: absolute;
+}
+
+.floating-ai-panel .ai-sidebar.is-drawer {
+  width: min(18rem, 90%);
+  height: 100%;
+}
+
+.floating-ai-panel .ai-chat-header {
+  gap: 0.45rem;
+  padding-inline: 0.65rem;
+}
+
+.floating-ai-panel .ai-model-select {
+  max-width: 8.25rem;
+}
+
+.floating-ai-panel .ai-empty-welcome {
+  margin-top: clamp(0.6rem, 8dvh, 4rem);
+}
+
+.floating-ai-panel .ai-empty-welcome h2 {
+  font-size: 1.15rem;
+}
+
+.floating-ai-panel .ai-messages-scroll {
+  overscroll-behavior: contain;
+}
+
+.floating-ai-panel .ai-composer-wrap {
+  padding-inline: 0.65rem;
+}
+
+@media (max-width: 600px) {
+  .floating-ai-trigger,
+  .floating-ai-panel {
+    --floating-ai-edge: 0.75rem;
+    --floating-ai-trigger-size: 44px;
+  }
+
+  .floating-ai-trigger svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .floating-ai-panel .ai-composer {
+    padding: 0.25rem 0.4rem;
+  }
+
+  .floating-ai-panel .ai-composer textarea {
+    font-size: 16px;
+    line-height: 1.35;
+    padding-block: 0.35rem;
+  }
+}

@@ -383,12 +383,6 @@ export function Dashboard({ session }: { session: Session }) {
                     );
                   })
               )}
-              <Link to="/bookmarks" className="hahome-shortcut-card is-add">
-                <span className="shortcut-badge is-neutral" aria-hidden="true">
-                  <Plus size={22} />
-                </span>
-                <span>Thêm</span>
-              </Link>
             </div>
           </section>
 

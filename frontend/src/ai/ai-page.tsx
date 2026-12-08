@@ -18,7 +18,6 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useAppSession } from '../app-layout';
 import {
   AI_IMAGE_LIMITS,
   cancelAiImageUpload,
@@ -152,10 +151,31 @@ type FailedSendRetry = {
 };
 
 export default function AiPage() {
-  useAppSession();
   const { conversationId } = useParams<{ conversationId?: string }>();
   const navigate = useNavigate();
+
+  return (
+    <AiChat
+      conversationId={conversationId}
+      onConversationChange={(id, replace) => navigate(id ? `/ai/${id}` : '/ai', { replace })}
+    />
+  );
+}
+
+export function AiChat({
+  conversationId,
+  onConversationChange,
+  compact = false,
+  visible = true,
+}: {
+  conversationId?: string;
+  onConversationChange: (id: string | undefined, replace?: boolean) => void;
+  compact?: boolean;
+  visible?: boolean;
+}) {
   const isMobile = useSyncExternalStore(subscribeMobile, () => mobileQuery.matches);
+  const usesHistoryDrawer = compact || isMobile;
+  const ChatTitle = compact ? 'h3' : 'h1';
 
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
@@ -273,6 +293,7 @@ export default function AiPage() {
   );
 
   useEffect(() => {
+    if (!visible) return;
     const controller = new AbortController();
     setConvLoading(true);
     void listAiConversations({ page: 1, limit: 25, q: debouncedQuery || undefined }, controller.signal)
@@ -288,7 +309,7 @@ export default function AiPage() {
         if (!controller.signal.aborted) setConvLoading(false);
       });
     return () => controller.abort();
-  }, [debouncedQuery]);
+  }, [debouncedQuery, visible]);
 
   // Load active conversation + messages
   useEffect(() => {
@@ -360,11 +381,16 @@ export default function AiPage() {
 
   // Auto-resize textarea
   useEffect(() => {
+    if (!visible) return;
     const el = textareaRef.current;
     if (!el) return;
     el.style.height = 'auto';
     el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
-  }, [prompt]);
+  }, [prompt, visible]);
+
+  useEffect(() => {
+    if (visible && isNearBottomRef.current) scrollToBottom('auto');
+  }, [scrollToBottom, visible]);
 
   function setConvPhase(convId: string, phase: SendPhase | null) {
     setSendPhaseByConv((prev) => {
@@ -701,7 +727,7 @@ export default function AiPage() {
         setActiveConv(created);
         targetId = created.id;
         activeConvIdRef.current = created.id;
-        navigate(`/ai/${created.id}`, { replace: true });
+        onConversationChange(created.id, true);
       } catch (err) {
         setMsgError(parseAiError(err).message);
         creatingNewConvRef.current = false;
@@ -831,15 +857,15 @@ export default function AiPage() {
       activeId={conversationId}
       searchQuery={searchInput}
       busy={convActionBusy}
-      isMobile={isMobile}
+      isMobile={usesHistoryDrawer}
       onSearchChange={setSearchInput}
       onNewChat={() => {
         setMobileDrawerOpen(false);
-        navigate('/ai');
+        onConversationChange(undefined);
       }}
       onSelectConversation={(id) => {
         setMobileDrawerOpen(false);
-        navigate(`/ai/${id}`);
+        onConversationChange(id);
       }}
       onRename={(conv) => {
         setModalError('');
@@ -877,15 +903,15 @@ export default function AiPage() {
           })
           .finally(() => setConvLoadingMore(false));
       }}
-      onClose={() => (isMobile ? setMobileDrawerOpen(false) : setSidebarOpen(false))}
+      onClose={() => (usesHistoryDrawer ? setMobileDrawerOpen(false) : setSidebarOpen(false))}
     />
   );
 
   return (
     <div className="ai-workspace">
-      {!isMobile && sidebarOpen && <aside className="ai-sidebar">{sidebarNode}</aside>}
+      {!usesHistoryDrawer && sidebarOpen && <aside className="ai-sidebar">{sidebarNode}</aside>}
 
-      {isMobile && mobileDrawerOpen && (
+      {usesHistoryDrawer && mobileDrawerOpen && (
         <div
           className="ai-drawer-backdrop"
           onClick={(event) => {
@@ -938,7 +964,7 @@ export default function AiPage() {
 
         <header className="ai-chat-header">
           <div className="ai-chat-header-left">
-            {isMobile ? (
+            {usesHistoryDrawer ? (
               <button
                 type="button"
                 className="icon-button"
@@ -960,7 +986,7 @@ export default function AiPage() {
                 </button>
               )
             )}
-            <h1 className="ai-chat-title">{activeConv?.title ?? 'Cuộc trò chuyện mới'}</h1>
+            <ChatTitle className="ai-chat-title">{activeConv?.title ?? 'Cuộc trò chuyện mới'}</ChatTitle>
           </div>
 
           <div className="ai-chat-header-right">
@@ -995,8 +1021,8 @@ export default function AiPage() {
                 <Sparkles size={24} />
               </div>
               <h2>Hôm nay bạn muốn hỏi gì?</h2>
-              <p>Trò chuyện, phân tích hình ảnh, học tập và khám phá cùng trợ lý AI.</p>
-              <div className="ai-prompt-chips">
+              {!compact && <p>Trò chuyện, phân tích hình ảnh, học tập và khám phá cùng trợ lý AI.</p>}
+              {!compact && <div className="ai-prompt-chips">
                 {SUGGESTED_PROMPTS.map((item) => {
                   const Icon = item.icon;
                   return (
@@ -1019,7 +1045,7 @@ export default function AiPage() {
                     </button>
                   );
                 })}
-              </div>
+              </div>}
             </div>
           ) : msgLoading ? (
             <div className="ai-center-status" role="status">
@@ -1192,7 +1218,7 @@ export default function AiPage() {
                 ref={textareaRef}
                 rows={1}
                 maxLength={12000}
-                placeholder="Nhập câu hỏi của bạn..."
+                placeholder={compact && isMobile ? 'Nhập tin nhắn…' : 'Nhập câu hỏi của bạn...'}
                 aria-label="Nhập câu hỏi của bạn"
                 value={prompt}
                 disabled={isCurrentConvSending}
@@ -1270,7 +1296,7 @@ export default function AiPage() {
               messagesCacheRef.current.delete(deletedId);
               setConversations((prev) => prev.filter((c) => c.id !== deletedId));
               setDeletingConv(null);
-              if (activeConvIdRef.current === deletedId) navigate('/ai', { replace: true });
+              if (activeConvIdRef.current === deletedId) onConversationChange(undefined, true);
             } catch (err) {
               setModalError(parseAiError(err).message);
             } finally {
